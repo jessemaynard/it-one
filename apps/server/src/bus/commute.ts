@@ -7,7 +7,7 @@ import { distance, type BusArrival, type CommuteLeg, type CommuteResponse, type 
 import type { Planner } from '../api/planner.ts';
 import type { StaticContext } from '../engine/context.ts';
 import { addDays, nyDate, serviceDayStart } from '../time.ts';
-import { busActive, type BusData } from './data.ts';
+import { busActive, type BusData, type BusTrip } from './data.ts';
 import type { BusLive } from './live.ts';
 import { doorAdvice, type Entrances } from '../doors/index.ts';
 
@@ -21,6 +21,26 @@ interface Node { id: string; name: string; lon: number; lat: number }
 type Via =
   | { kind: 'walk'; from: string | null; depart: number }
   | { kind: 'ride'; path: string[]; depart: number; conn: Conn };
+
+/**
+ * When a trip is at each of its stops. With a live prediction, stops before the first predicted one
+ * have been passed (null), and a delay carries on to later stops until the next prediction, as
+ * GTFS-Realtime specifies; the MTA often reports only the next stop.
+ */
+export function stopTimes(trip: BusTrip, base: number, predicted: Map<string, number> | null): ({ time: number; live: boolean } | null)[] {
+  let first = predicted ? trip.stops.findIndex((s) => predicted.has(s)) : -1;
+  // a prediction far from this day's schedule belongs to another run of the same trip id
+  if (first >= 0 && Math.abs(predicted!.get(trip.stops[first])! - (base + trip.times[first])) > 3600) first = -1;
+  if (first < 0) return trip.times.map((t) => ({ time: base + t, live: false }));
+  let delay = 0, previous = 0;
+  return trip.stops.map((stop, i) => {
+    if (i < first) return null;
+    const at = predicted!.get(stop);
+    if (at !== undefined) delay = at - (base + trip.times[i]);
+    previous = Math.max(previous, at ?? base + trip.times[i] + delay);
+    return { time: previous, live: true };
+  });
+}
 
 export class CommutePlanner {
   private nodes = new Map<string, Node>();
@@ -50,16 +70,10 @@ export class CommutePlanner {
       const base = serviceDayStart(d), active = busActive(this.bus, d);
       for (const t of this.bus.trips) {
         if (!active.has(t.serviceId) || base + t.times[0] > start + HORIZON || base + t.times[t.times.length - 1] < start - 1800) continue;
-        const predicted = this.live.predicted(t.id);
-        // a live prediction only applies to the run happening now
-        const usable = predicted && Math.abs(base + t.times[t.times.length - 1] - Math.max(...predicted.values())) < 3600;
+        const times = stopTimes(t, base, this.live.predicted(t.id));
         for (let i = 1; i < t.stops.length; i++) {
-          const a = usable ? predicted!.get(t.stops[i - 1]) : undefined, b = usable ? predicted!.get(t.stops[i]) : undefined;
-          // on a live trip, stops without a prediction before the next one have already been passed
-          if (usable && b === undefined) continue;
-          const dep = a ?? base + t.times[i - 1];
-          const arr = b ?? base + t.times[i];
-          if (dep >= start && dep < start + HORIZON) out.push({ from: `B:${t.stops[i - 1]}`, to: `B:${t.stops[i]}`, dep, arr: Math.max(dep, arr), trip: `${d}|${t.id}`, route: t.service, kind: 'bus', headsign: t.headsign, live: a !== undefined && b !== undefined });
+          const a = times[i - 1], b = times[i];
+          if (a && b && a.time >= start && a.time < start + HORIZON) out.push({ from: `B:${t.stops[i - 1]}`, to: `B:${t.stops[i]}`, dep: a.time, arr: b.time, trip: `${d}|${t.id}`, route: t.service, kind: 'bus', headsign: t.headsign, live: a.live });
         }
       }
     }
@@ -190,6 +204,6 @@ export class CommutePlanner {
       .filter((c) => c.from === `B:${stopId}`)
       .sort((a, b) => a.dep - b.dep)
       .slice(0, limit)
-      .map((c) => ({ service: c.route as BusArrival['service'], headsign: c.headsign, time: c.dep, source: this.live.predicted(c.trip.split('|')[1])?.has(stopId) ? 'live' : 'timetable' }));
+      .map((c) => ({ service: c.route as BusArrival['service'], headsign: c.headsign, time: c.dep, source: c.live ? 'live' : 'timetable' }));
   }
 }

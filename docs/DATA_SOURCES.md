@@ -45,5 +45,5 @@ read them before distributing the app publicly.
 | Data | Source | Key | Used for |
 |---|---|---|---|
 | Bus timetable | `rrgtfsfeeds.s3.amazonaws.com/gtfs_b.zip` (B6, B82, B82+ only; B6 Limited is told apart by headsign) | none | routes, stops, scheduled times |
-| Bus positions and predictions | `gtfsrt.prod.obanyc.com` (GTFS-Realtime) | free MTA Bus Time key, `MTA_BUS_KEY` | live buses; off without a key. Tested with fixtures only, not yet against the real feed |
+| Bus positions and predictions | `gtfsrt.prod.obanyc.com` (GTFS-Realtime) | free MTA Bus Time key, `MTA_BUS_KEY` | live buses; off without a key. Parser checked once against a real feed on 2026-12-22 |
 | Station entrances and exits | data.ny.gov `i9wp-a4ja` | none | front/middle/back-of-train estimate |

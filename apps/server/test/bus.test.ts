@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { Planner } from '../src/api/planner.ts';
-import { CommutePlanner } from '../src/bus/commute.ts';
+import { CommutePlanner, stopTimes } from '../src/bus/commute.ts';
 import { parseBus, serviceOf } from '../src/bus/data.ts';
 import { BusLive } from '../src/bus/live.ts';
 import { serviceDayStart } from '../src/time.ts';
@@ -49,6 +49,12 @@ describe('bus module', () => {
     expect(l.state()).toMatchObject({ live: 'on', vehicles: [{ id: 'v1', service: 'B6', headsign: 'EAST' }] });
     const legs = planner(l).plan(home, work, day + 8 * 3600 - 60).options.flatMap((o) => o.legs);
     expect(legs.find((x) => x.route === 'B6')).toMatchObject({ source: 'live', depart: day + 8 * 3600 + 120 });
+  });
+
+  it('carries a next-stop delay on to later stops and drops passed ones', () => {
+    const trip = { id: 't', service: 'B6' as const, serviceId: 'WD', headsign: '', stops: ['a', 'b', 'c'], times: [100, 200, 300] };
+    expect(stopTimes(trip, 0, new Map([['b', 260]]))).toEqual([null, { time: 260, live: true }, { time: 360, live: true }]);
+    expect(stopTimes(trip, 0, new Map([['b', 90_000]]))[0]).toEqual({ time: 100, live: false });
   });
 
   it('shows no buses without a key', () => {
