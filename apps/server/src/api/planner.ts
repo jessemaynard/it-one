@@ -3,7 +3,7 @@ import type { PlanLeg, PlanResponse } from '@ntl/shared';
 import type { StaticContext } from '../engine/context.ts';
 import { addDays, nyDate, serviceDayStart } from '../time.ts';
 
-interface Conn { from: string; to: string; dep: number; arr: number; trip: number; routeId: string; dest: string }
+export interface Conn { from: string; to: string; dep: number; arr: number; trip: number; routeId: string; dest: string }
 const CHANGE_SECONDS = 120;
 
 export class Planner {
@@ -18,7 +18,7 @@ export class Planner {
   }
 
   /** Connections departing in [start, start + 3 h], including trips from the previous service day. */
-  private connections(start: number): Conn[] {
+  connections(start: number): Conn[] {
     const date = nyDate(start);
     const key = `${date}|${Math.floor(start / 3600)}`;
     let c = this.cache.get(key);

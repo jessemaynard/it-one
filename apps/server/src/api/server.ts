@@ -8,6 +8,7 @@ import fastifyCompress from '@fastify/compress';
 import type { Network, Snapshot } from '@ntl/shared';
 import type { Store } from '../ingest/store.ts';
 import type { Planner } from './planner.ts';
+import type { BusModule } from '../bus/index.ts';
 import { arrivals, overview, trainDetail } from './views.ts';
 
 export interface AppState { store: Store; network: Network; planner: Planner; clock: () => number; source: 'live' | 'test' }
@@ -23,7 +24,7 @@ const MAX_STREAMS = 500;
 const GZIP_HEADER = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]);
 const block = (text: string) => deflateRawSync(text, { finishFlush: constants.Z_SYNC_FLUSH });
 
-export function createServer(state: () => AppState, opts: { dataDir: string; webDir: string }) {
+export function createServer(state: () => AppState, opts: { dataDir: string; webDir: string; bus?: BusModule }) {
   const app = Fastify({ logger: false });
   app.register(fastifyCompress, { global: true, threshold: 2048 });
 
@@ -110,6 +111,7 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
       if (!from || !to || !ids.has(from) || !ids.has(to)) return reply.code(400).send({ error: 'from and to must be station ids' });
       return state().planner.plan(from, to, state().clock());
     });
+    opts.bus?.routes(api);
     // keep idle connections alive through proxies
     const beat = setInterval(() => { for (const [res, gzip] of clients) send(res, gzip, ': ping\n\n'); }, 20_000);
     // preClose, not onClose: the latter only runs once every connection, including the streams, has ended

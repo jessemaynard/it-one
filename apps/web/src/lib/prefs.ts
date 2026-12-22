@@ -1,3 +1,4 @@
+import type { Place } from '@ntl/shared';
 import type { Mode } from './urlState.ts';
 
 export interface Preset { id: string; name: string; stations: string[]; routes: string[] }
@@ -14,6 +15,10 @@ export interface Prefs {
   favRoutes: string[];
   pins: Pin[];
   presets: Preset[];
+  /** commute module: saved on this device only */
+  home: Place | null;
+  work: Place | null;
+  showBuses: boolean;
 }
 
 export const PREFS_KEY = 'ntl.prefs.v1';
@@ -21,7 +26,7 @@ export const PREFS_KEY = 'ntl.prefs.v1';
 export function defaultPrefs(env: { reducedMotion?: boolean; lowPower?: boolean } = {}): Prefs {
   return {
     theme: 'dark', mode: env.lowPower ? '2d' : 'city', showSchedule: false, showStale: true, labels: true,
-    buildings: true, reduceMotion: !!env.reducedMotion, favStations: [], favRoutes: [], pins: [], presets: [],
+    buildings: true, reduceMotion: !!env.reducedMotion, favStations: [], favRoutes: [], pins: [], presets: [], home: null, work: null, showBuses: true,
   };
 }
 

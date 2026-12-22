@@ -33,6 +33,7 @@ export class Store {
   }
 
   setContext(ctx: StaticContext) { this.ctx = ctx; }
+  get context() { return this.ctx; }
 
   /** Apply one downloaded feed body. Throws (and keeps previous data) if it is invalid or older than what we hold. */
   apply(feed: FeedDef, body: Uint8Array): void {

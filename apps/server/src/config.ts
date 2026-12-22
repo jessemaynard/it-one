@@ -6,6 +6,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const resolveDir = (value: string | undefined, fallback: string) => path.resolve(ROOT, value || fallback);
 const env = process.env;
 const DEFAULT_MTA = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds';
+const DEFAULT_BUS = 'https://gtfsrt.prod.obanyc.com';
 
 export const config = {
   port: Number(env.PORT ?? 8787),
@@ -17,6 +18,10 @@ export const config = {
   source: (env.MTA_BASE_URL && env.MTA_BASE_URL.replace(/\/$/, '') !== DEFAULT_MTA ? 'test' : 'live') as 'live' | 'test',
   gtfsBaseUrl: env.GTFS_BASE_URL ?? 'https://rrgtfsfeeds.s3.amazonaws.com',
   stationsUrl: env.STATIONS_URL ?? 'https://data.ny.gov/resource/39hk-dx4f.json?$limit=2000',
+  /** free MTA Bus Time API key; live bus positions stay off without it */
+  busKey: (env.MTA_BUS_KEY ?? '').trim(),
+  busBaseUrl: (env.BUS_BASE_URL ?? DEFAULT_BUS).replace(/\/$/, ''),
+  busTest: !!env.BUS_BASE_URL && env.BUS_BASE_URL.replace(/\/$/, '') !== DEFAULT_BUS,
   pollSeconds: Math.max(15, Number(env.POLL_SECONDS ?? 30)),
   alertsPollSeconds: Math.max(30, Number(env.ALERTS_POLL_SECONDS ?? 60)),
   historyHours: Number(env.HISTORY_HOURS ?? 24),

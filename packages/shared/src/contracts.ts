@@ -199,3 +199,36 @@ export interface AccuracyResponse { since: number | null; buckets: AccuracyBucke
 /** GET /api/plan?from=<stationId>&to=<stationId> : timetable based (supplemented GTFS) */
 export interface PlanLeg { kind: 'ride' | 'transfer'; routeId: string | null; fromStationId: string; toStationId: string; depart: number; arrive: number; stops: number; headsignStationId: string | null }
 export interface PlanResponse { itineraries: { depart: number; arrive: number; transfers: number; legs: PlanLeg[] }[]; basis: 'schedule'; note: string }
+
+/** Bus module: B6, B6 Limited, B82 and B82 Select Bus Service (Brooklyn). */
+export type BusServiceId = 'B6' | 'B6-LTD' | 'B82' | 'B82-SBS';
+export interface BusStop { id: string; name: string; lon: number; lat: number; services: BusServiceId[] }
+/** GET /api/bus/network */
+export interface BusNetwork {
+  version: string;
+  services: { id: BusServiceId; label: string; color: string }[];
+  stops: BusStop[];
+  paths: { service: BusServiceId; headsign: string; coords: LngLat[] }[];
+}
+export interface BusVehicle { id: string; service: BusServiceId; lon: number; lat: number; bearing: number | null; timestamp: number; headsign: string | null }
+/** GET /api/bus/vehicles. `no-key`: live positions are off, so none are shown. */
+export interface BusVehicles { live: 'on' | 'no-key' | 'unavailable' | 'test'; updatedAt: number | null; vehicles: BusVehicle[] }
+/** GET /api/bus/stops/:id/arrivals */
+export interface BusArrival { service: BusServiceId; headsign: string; time: number; source: 'live' | 'timetable' }
+
+export interface Place { name: string; lon: number; lat: number }
+/** POST /api/commute { from: Place, to: Place } */
+export interface CommuteLeg {
+  kind: 'walk' | 'bus' | 'subway';
+  /** bus service id or subway route id */
+  route: string | null;
+  from: Place;
+  to: Place;
+  depart: number;
+  arrive: number;
+  stops: number;
+  headsign: string | null;
+  source: 'live' | 'timetable' | 'estimate';
+  coords: LngLat[];
+}
+export interface CommuteResponse { options: { depart: number; arrive: number; legs: CommuteLeg[] }[]; note: string }

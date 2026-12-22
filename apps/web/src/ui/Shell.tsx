@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app, clearFilters, focusOn, selectStation, serverNow, setFilters, setMode, setView, webgl2 } from '../lib/app.ts';
 import { age, clock } from '../lib/format.ts';
 import { health } from '../lib/freshness.ts';
+import { commute } from '../lib/commute.ts';
 import { search, type Hit } from '../lib/search.ts';
 import { BOROUGHS, MODES, VIEWS, type Mode, type View } from '../lib/urlState.ts';
 import { Bullet, Bullets, Button, useNow } from './common.tsx';
@@ -10,6 +11,7 @@ import { VIEW_BODIES, VIEW_TITLES } from './views.tsx';
 
 const NAV: Record<View, { label: string; short: string; icon: string }> = {
   map: { label: 'Live Map', short: 'Map', icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14' },
+  commute: { label: 'Commute and buses', short: 'Commute', icon: 'M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm14-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 17h9a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h8' },
   lines: { label: 'Train Lines', short: 'Lines', icon: 'M4 6h10a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h11M4 6h.01M20 18h.01' },
   stations: { label: 'Stations', short: 'Stations', icon: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z' },
   alerts: { label: 'Service Alerts', short: 'Alerts', icon: 'M12 4 2.5 20h19L12 4Zm0 6v4m0 3h.01' },
@@ -42,6 +44,7 @@ function Nav() {
     <nav aria-label="Main" className="glass pointer-events-auto z-30 flex justify-between max-md:z-40 gap-0.5 p-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[max(4px,env(safe-area-inset-bottom))] md:absolute md:left-3 md:top-3 md:flex-col md:rounded-2xl">
       {VIEWS.map((v) => item(v, PHONE_TABS.includes(v) ? '' : 'max-md:hidden'))}
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className={`${tab(more || rest.includes(view))} md:hidden`}>
+        {major > 0 && <span className="absolute right-[18%] top-0.5 rounded-full bg-[#ff5a5f] px-1 text-[9px] font-bold text-black">{major}</span>}
         <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
         More
       </button>
@@ -140,9 +143,11 @@ function Banners() {
   const mode = app.use((s) => s.mode);
   const basemap = app.use((s) => s.basemap);
   const h = health(snapshot, conn, serverNow());
+  const picking = commute.use((c) => c.picking);
   const box = 'pointer-events-auto max-w-full rounded-full px-3.5 py-1.5 text-center text-[12px] font-semibold shadow-lg';
   return (
     <div className="flex flex-col items-center gap-1.5" aria-live="polite">
+      {picking && <div className={`${box} glass`}>Tap the map to set {picking === 'home' ? 'Home' : 'Work'} <button type="button" className="ml-2 font-bold text-accent" onClick={() => commute.set({ picking: null })}>Cancel</button></div>}
       {snapshot?.source === 'test' && <div className={`${box} bg-[#b14cff] text-black`} data-testid="test-banner">TEST DATA — these are not real trains</div>}
       {networkError && !network && <div role="alert" className={`${box} bg-[#ff5a5f] text-black`}>The route network could not be loaded. Retrying…</div>}
       {h.banner && <div role="alert" data-testid="health-banner" className={`${box} ${h.level === 'degraded' ? 'bg-[#ffb020]' : 'bg-[#ff5a5f]'} text-black`}>{h.banner}</div>}
@@ -267,6 +272,8 @@ function Panels() {
   const sheet = 'glass sheet scroll pointer-events-auto z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[58px] max-md:rounded-t-[28px] max-md:rounded-b-none md:absolute md:bottom-10 md:rounded-3xl';
   const detail = train ? <TrainPanel id={train} key={train} /> : station ? <StationPanel id={station} key={station} /> : null;
   const [tall, setTall] = useState(false);
+  const picking = commute.use((c) => c.picking);
+  // while a place is being picked on the map, phones need the map uncovered
   const Body = view !== 'map' ? VIEW_BODIES[view] : null;
   const grip = (
     <button type="button" aria-label={tall ? 'Shrink panel' : 'Expand panel'} onClick={() => setTall(!tall)} className="sticky top-0 z-20 flex w-full justify-center py-2 md:hidden">
@@ -277,7 +284,7 @@ function Panels() {
   return (
     <>
       {Body && (
-        <aside aria-label={VIEW_TITLES[view as keyof typeof VIEW_TITLES]} className={`${sheet} ${height} ${detail ? 'max-md:hidden' : ''} md:left-24 md:top-[72px] md:w-[360px]`}>
+        <aside aria-label={VIEW_TITLES[view as keyof typeof VIEW_TITLES]} className={`${sheet} ${height} ${detail || picking ? 'max-md:hidden' : ''} md:left-24 md:top-[72px] md:w-[360px]`}>
           {grip}
           <div className="flex items-center justify-between px-4 pb-2 pt-1 md:pt-4">
             <h1 className="text-[22px] font-bold tracking-tight">{VIEW_TITLES[view as keyof typeof VIEW_TITLES]}</h1>

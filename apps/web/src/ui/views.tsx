@@ -7,6 +7,7 @@ import { defaultPrefs, toggle } from '../lib/prefs.ts';
 import { nearest, search } from '../lib/search.ts';
 import { BOROUGHS, NO_FILTERS } from '../lib/urlState.ts';
 import { AlertCard, Bullet, Bullets, Button, Empty, Section, useNow } from './common.tsx';
+import { CommuteView } from './commute.tsx';
 import { useApi } from './details.tsx';
 
 const input = 'w-full rounded-lg border border-line bg-bg px-3 py-2 text-[13px] text-ink placeholder:text-dim';
@@ -470,5 +471,5 @@ function Settings() {
   );
 }
 
-export const VIEW_TITLES = { lines: 'Train lines', stations: 'Stations', alerts: 'Service alerts', favorites: 'Favorites', overview: 'System overview', settings: 'Settings' } as const;
-export const VIEW_BODIES = { lines: Lines, stations: Stations, alerts: Alerts, favorites: Favorites, overview: OverviewView, settings: Settings };
+export const VIEW_TITLES = { commute: 'Commute', lines: 'Train lines', stations: 'Stations', alerts: 'Service alerts', favorites: 'Favorites', overview: 'System overview', settings: 'Settings' } as const;
+export const VIEW_BODIES = { commute: CommuteView, lines: Lines, stations: Stations, alerts: Alerts, favorites: Favorites, overview: OverviewView, settings: Settings };

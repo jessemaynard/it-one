@@ -10,6 +10,8 @@ import { History } from './ingest/history.ts';
 import { startPolling } from './ingest/poller.ts';
 import { Planner } from './api/planner.ts';
 import { createServer, type AppState } from './api/server.ts';
+import { BusModule, buildBusData, loadBusData } from './bus/index.ts';
+import { BusLive } from './bus/live.ts';
 
 const log = (m: string) => console.log(`${new Date().toISOString()} ${m}`);
 
@@ -18,7 +20,17 @@ const history = new History(path.join(config.dataDir, 'history', `${config.sourc
 const store = new Store(first.ctx, feeds, history, config.source, now);
 let state: AppState = { store, network: first.network, planner: new Planner(first.ctx), clock: now, source: config.source };
 
-const { app, broadcast } = createServer(() => state, config);
+let busData = loadBusData(config.dataDir);
+if (!busData) {
+  try { busData = await buildBusData(path.join(config.dataDir, 'static'), config.gtfsBaseUrl); }
+  catch (e) { log(`bus module off: ${(e as Error).message}`); }
+}
+const busLive = new BusLive(() => busData, { key: config.busKey, baseUrl: config.busBaseUrl, test: config.busTest, now, log });
+const bus = new BusModule(busData, busLive, () => ({ ctx: state.store.context, subway: state.planner }), now);
+busLive.start(config.pollSeconds);
+log(config.busKey ? 'live bus feeds on' : 'no MTA_BUS_KEY: buses use the timetable only');
+
+const { app, broadcast } = createServer(() => state, { ...config, bus });
 
 // several feeds update within a few seconds of each other: publish them together
 let pending: NodeJS.Timeout | null = null;
@@ -42,5 +54,5 @@ await app.listen({ port: config.port, host: config.host });
 log(`listening on http://${config.host}:${config.port} (source: ${config.source})${fs.existsSync(path.join(config.webDir, 'index.html')) ? '' : ' - web app not built'}`);
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(sig, async () => { stop(); clearInterval(refresh); clearInterval(heartbeat); await app.close(); history.close(); process.exit(0); });
+  process.once(sig, async () => { stop(); busLive.stop(); clearInterval(refresh); clearInterval(heartbeat); await app.close(); history.close(); process.exit(0); });
 }

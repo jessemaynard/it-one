@@ -18,6 +18,7 @@ import { routeVisible, trainVisible, type FilterContext } from '../lib/search.ts
 import type { Mode } from '../lib/urlState.ts';
 import { applyPalette, baseStyle, basemapLayers, FONT, lineOffset, lineWidth, PALETTES, sky, spacingAt } from './style.ts';
 import { bulletIcon } from './bullet.ts';
+import { addBusLayers } from './busLayers.ts';
 import { CARS, carOf } from './trainMesh.ts';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -90,6 +91,7 @@ export function createEngine(container: HTMLElement) {
   let followReadyAt = 0;
   let linkedTrain = initial.train;
   let prev: App | null = null;
+  let buses: ReturnType<typeof addBusLayers> | null = null;
   let tick = 0;
   let lastDensity = 0;
 
@@ -428,6 +430,7 @@ export function createEngine(container: HTMLElement) {
 
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e.error, (e as { sourceId?: string }).sourceId ?? ''));
   map.on('click', (e) => {
+    if (buses?.click(e.point, e.lngLat)) return;
     const hit = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: 10 });
     if (hit?.object) {
       if (hit.layer?.id === 'u-stations') return selectStation((hit.object as Station).id, false);
@@ -500,6 +503,7 @@ export function createEngine(container: HTMLElement) {
       paint: { 'text-color': p.label, 'text-halo-color': p.halo, 'text-halo-width': 1.4 },
     });
     map.setSky(sky(p));
+    buses = addBusLayers(map);
     loaded = true;
     prev = null;
     void addBasemap();
@@ -525,6 +529,7 @@ export function createEngine(container: HTMLElement) {
   return {
     dispose() {
       disposed = true;
+      buses?.dispose();
       cancelAnimationFrame(raf);
       stopTour();
       for (const e of inputs) window.removeEventListener(e, cancelTour, { capture: true });

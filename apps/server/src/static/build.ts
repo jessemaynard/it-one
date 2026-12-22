@@ -23,6 +23,13 @@ async function main() {
     console.log('downloaded', f);
   }
   try {
+    const { buildBusData } = await import('../bus/index.ts');
+    const bus = await buildBusData(dir, config.gtfsBaseUrl);
+    console.log(`bus timetable: ${bus.trips.length} B6 and B82 trips, ${bus.network.stops.length} stops`);
+  } catch (e) {
+    console.warn(`bus timetable unavailable (the commute planner will be off): ${(e as Error).message}`);
+  }
+  try {
     await download(config.stationsUrl, path.join(dir, 'stations-mta.json'));
     console.log('downloaded station metadata');
   } catch (e) {
@@ -30,4 +37,5 @@ async function main() {
   }
 }
 
-if (process.argv[1]?.endsWith('build.ts')) await main();
+// not awaited at the top level: the bus module imports this file back, which would deadlock
+if (process.argv[1]?.endsWith('build.ts')) main().catch((e) => { console.error(e); process.exit(1); });

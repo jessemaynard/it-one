@@ -12,6 +12,8 @@ services:
       HOST: 0.0.0.0
       PORT: 8787
       DATA_DIR: /app/data
+      # optional: live bus positions (read from your shell or .env)
+      MTA_BUS_KEY: ${MTA_BUS_KEY:-}
     ports:
       # bound to localhost: put a TLS reverse proxy in front before exposing publicly
       - "127.0.0.1:${PORT:-8787}:8787"

@@ -1,6 +1,6 @@
 import type { Borough, Direction } from '@ntl/shared';
 
-export const VIEWS = ['map', 'lines', 'stations', 'alerts', 'favorites', 'overview', 'settings'] as const;
+export const VIEWS = ['map', 'commute', 'lines', 'stations', 'alerts', 'favorites', 'overview', 'settings'] as const;
 export type View = (typeof VIEWS)[number];
 export const MODES = ['city', 'underground', 'transit', '2d', 'follow', 'cinematic'] as const;
 export type Mode = (typeof MODES)[number];

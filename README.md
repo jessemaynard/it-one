@@ -14,6 +14,15 @@ Not affiliated with or endorsed by the MTA.
 > inferences that have not been compared with the real railway. See
 > [docs/ACCURACY_AND_LIMITATIONS.md](docs/ACCURACY_AND_LIMITATIONS.md).
 
+## Commute and Brooklyn buses
+
+Open **Commute**, set Home and Work (your location, a tap on the map, or a station or bus stop) and pick **To work** or **To home**. Trips combine walking, the B6, B6 Limited, B82 and B82 SBS buses, and the subway. Both places are stored only in your browser; they are sent to your own server to plan a trip and are not saved there.
+
+Without a key, bus times are the timetable and no buses are drawn. For live buses, get a free MTA Bus Time API key (<https://bustime.mta.info/wiki/Developers/Index>) and give it to the server as `MTA_BUS_KEY`:
+
+- Codespaces: repository **Settings → Secrets and variables → Codespaces → New repository secret**, name `MTA_BUS_KEY`, then restart the codespace.
+- Docker or local: `MTA_BUS_KEY=your-key docker compose up` (or `npm start`). Never commit the key.
+
 ## Requirements
 Node.js 22.13 or newer. Python 3.11+ only to build the basemap. About 1 GB free memory for the server.
 
