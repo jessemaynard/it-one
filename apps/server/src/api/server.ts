@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync, constants } from 'node:zlib';
+import type { ServerResponse } from 'node:http';
+import Fastify from 'fastify';
+import fastifyStatic from '@fastify/static';
+import fastifyCompress from '@fastify/compress';
+import type { Network, Snapshot } from '@ntl/shared';
+import type { Store } from '../ingest/store.ts';
+import type { Planner } from './planner.ts';
+import { arrivals, overview, trainDetail } from './views.ts';
+
+export interface AppState { store: Store; network: Network; planner: Planner; clock: () => number; source: 'live' | 'test' }
+
+const MAX_STREAMS = 500;
+
+export function createServer(state: () => AppState, opts: { dataDir: string; webDir: string }) {
+  const app = Fastify({ logger: false });
+  app.register(fastifyCompress, { global: true, threshold: 2048 });
+
+  let cached: { at: number; snapshot: Snapshot } | null = null;
+  const current = () => {
+    const now = state().clock();
+    if (!cached || now - cached.at >= 2) cached = { at: now, snapshot: state().store.snapshot() };
+    return cached.snapshot;
+  };
+
+  const clients = new Map<ServerResponse, boolean>(); // response -> gzip
+  const frame = (s: Snapshot) => `event: snapshot\ndata: ${JSON.stringify(s)}\n\n`;
+  const send = (res: ServerResponse, gzip: boolean, text: string, zipped?: Buffer) => {
+    if (res.writableLength > 4_000_000) return res.destroy(); // slow consumer: it will reconnect
+    res.write(gzip ? zipped ?? gzipSync(text, { finishFlush: constants.Z_SYNC_FLUSH }) : text);
+  };
+  /** Push the newest snapshot to every connected client (compressed once). */
+  const broadcast = () => {
+    cached = null;
+    const snapshot = current();
+    state().store.record(snapshot);
+    if (!clients.size) return;
+    const text = frame(snapshot);
+    const zipped = gzipSync(text); // each message is a complete gzip member; concatenation is valid gzip
+    for (const [res, gzip] of clients) send(res, gzip, text, zipped);
+  };
+
+  app.register(async (api) => {
+    api.get('/health', () => {
+      const feeds = state().store.feedStatuses();
+      return { ok: feeds.some((f) => f.kind === 'trips' && f.state === 'ok'), source: state().source, feeds };
+    });
+    api.get('/network', (_q, reply) => { reply.header('cache-control', 'public, max-age=3600'); return state().network; });
+    api.get('/snapshot', () => current());
+    api.get('/stream', (req, reply) => {
+      if (clients.size >= MAX_STREAMS) return reply.code(503).send({ error: 'too many connections' });
+      reply.hijack();
+      const res = reply.raw;
+      const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+      res.writeHead(200, {
+        'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no',
+        ...(gzip ? { 'content-encoding': 'gzip' } : {}),
+      });
+      clients.set(res, gzip);
+      send(res, gzip, `retry: 5000\n\n${frame(current())}`);
+      res.on('close', () => clients.delete(res));
+    });
+    api.get<{ Params: { id: string } }>('/trains/:id', (req, reply) => trainDetail(state().store, req.params.id) ?? reply.code(404).send({ error: 'train no longer in the feed' }));
+    api.get<{ Params: { id: string } }>('/stations/:id/arrivals', (req, reply) =>
+      state().network.stations.some((s) => s.id === req.params.id)
+        ? arrivals(state().store, req.params.id, state().clock())
+        : reply.code(404).send({ error: 'unknown station' }));
+    api.get('/alerts', () => ({ alerts: state().store.alerts, feed: state().store.feedStatuses().find((f) => f.kind === 'alerts')! }));
+    api.get('/outages', () => ({ outages: state().store.outages, feed: state().store.feedStatuses().find((f) => f.kind === 'equipment')! }));
+    api.get('/overview', () => overview(state().store, state().network, current()));
+    api.get<{ Querystring: { minutes?: string } }>('/history', (req) => {
+      const minutes = Math.min(1440, Math.max(1, Number(req.query.minutes) || 60));
+      const { frames, from, to } = state().store.history.frames(state().clock() - minutes * 60);
+      return { frames, availableFrom: from, availableTo: to };
+    });
+    api.get('/accuracy', () => ({
+      ...state().store.history.accuracy(),
+      note: 'Error = observed arrival (first "stopped at station" report) minus the prediction made earlier. Observations are limited to the feed publication cadence.',
+    }));
+    api.get<{ Querystring: { from?: string; to?: string } }>('/plan', (req, reply) => {
+      const ids = new Set(state().network.stations.map((s) => s.id));
+      const { from, to } = req.query;
+      if (!from || !to || !ids.has(from) || !ids.has(to)) return reply.code(400).send({ error: 'from and to must be station ids' });
+      return state().planner.plan(from, to, state().clock());
+    });
+    // keep idle connections alive through proxies
+    const beat = setInterval(() => { for (const [res, gzip] of clients) send(res, gzip, ': ping\n\n'); }, 20_000);
+    api.addHook('onClose', async () => { clearInterval(beat); for (const res of clients.keys()) res.end(); });
+  }, { prefix: '/api' });
+
+  const basemap = path.join(opts.dataDir, 'basemap');
+  fs.mkdirSync(basemap, { recursive: true });
+  app.register(fastifyStatic, { root: basemap, prefix: '/basemap/', decorateReply: false });
+  const web = fs.existsSync(path.join(opts.webDir, 'index.html'));
+  if (web) app.register(fastifyStatic, { root: opts.webDir, prefix: '/' });
+  app.setNotFoundHandler((req, reply) =>
+    web && req.method === 'GET' && !/^\/(api|basemap)\//.test(req.url) ? reply.sendFile('index.html') : reply.code(404).send({ error: 'not found' }));
+
+  return { app, broadcast };
+}
