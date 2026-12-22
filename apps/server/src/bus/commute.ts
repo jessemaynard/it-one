@@ -9,6 +9,7 @@ import type { StaticContext } from '../engine/context.ts';
 import { addDays, nyDate, serviceDayStart } from '../time.ts';
 import { busActive, type BusData } from './data.ts';
 import type { BusLive } from './live.ts';
+import { doorAdvice, type Entrances } from '../doors/index.ts';
 
 const WALK_SPEED = 1.25; // m/s
 const DETOUR = 1.3; // streets are longer than the straight line
@@ -25,7 +26,7 @@ export class CommutePlanner {
   private nodes = new Map<string, Node>();
   private walks = new Map<string, { to: string; seconds: number }[]>();
 
-  constructor(private ctx: StaticContext, private subway: Planner, private bus: BusData, private live: BusLive) {
+  constructor(private ctx: StaticContext, private subway: Planner, private bus: BusData, private live: BusLive, private entrances: Entrances = new Map()) {
     for (const s of bus.network.stops) this.nodes.set(`B:${s.id}`, { id: `B:${s.id}`, name: s.name, lon: s.lon, lat: s.lat });
     for (const s of ctx.gtfs.stops.values()) this.nodes.set(`S:${s.id}`, { id: `S:${s.id}`, name: s.name, lon: s.lon, lat: s.lat });
     const link = (a: string, b: string, seconds: number) => (this.walks.get(a) ?? this.walks.set(a, []).get(a)!).push({ to: b, seconds });
@@ -118,6 +119,7 @@ export class CommutePlanner {
     const walk = (a: Place, b: Place, depart: number, arrive: number): CommuteLeg => ({ kind: 'walk', route: null, from: a, to: b, depart, arrive, stops: 0, headsign: null, source: 'estimate', coords: line(a, b) });
     const legs: CommuteLeg[] = [walk(point(last), to, best.get(last)!, goal)];
     let at: string | null = last;
+    const stationsOf = new Map<CommuteLeg, [string, string]>();
     for (let guard = 0; at && guard < 30; guard++) {
       const v: Via | undefined = via.get(at);
       if (!v) return null;
@@ -126,14 +128,29 @@ export class CommutePlanner {
         at = v.from;
       } else {
         const board: string = v.path[0];
-        legs.unshift({
+        const ride: CommuteLeg = {
           kind: v.conn.kind, route: v.conn.route, from: point(board), to: point(at), depart: v.depart, arrive: v.conn.arr, stops: v.path.length - 1,
           headsign: v.conn.headsign, source: v.conn.live ? 'live' : 'timetable', coords: line(...v.path.map(point)),
-        });
+        };
+        stationsOf.set(ride, [v.path[v.path.length - 2].slice(2), at.slice(2)]);
+        legs.unshift(ride);
         at = board;
       }
     }
     if (at) return null;
+    // where to be on each train, given where the rider goes after getting off
+    legs.forEach((leg, i) => {
+      if (leg.kind !== 'subway') return;
+      const [previousId, stationId] = stationsOf.get(leg)!;
+      const walking = legs[i + 1]?.kind === 'walk' ? legs[i + 1] : null;
+      const after = legs[walking ? i + 2 : i + 1];
+      leg.door = doorAdvice({
+        entrances: this.entrances, stationId, previousId, routeId: leg.route!, station: [leg.to.lon, leg.to.lat],
+        track: this.ctx.segments?.[`${previousId}>${stationId}`]?.coords ?? leg.coords.slice(-2),
+        target: walking ? [walking.to.lon, walking.to.lat] : null,
+        changeTo: after?.kind === 'subway' ? after.route : null,
+      });
+    });
     // leave as late as still catches the first ride
     const first = legs.findIndex((l) => l.kind !== 'walk');
     let time = legs[first].depart;

@@ -18,6 +18,8 @@ Not affiliated with or endorsed by the MTA.
 
 Open **Commute**, set Home and Work (your location, a tap on the map, or a station or bus stop) and pick **To work** or **To home**. Trips combine walking, the B6, B6 Limited, B82 and B82 SBS buses, and the subway. Both places are stored only in your browser; they are sent to your own server to plan a trip and are not saved there.
 
+**Which part of the train:** each subway ride says whether to sit near the front, middle or back, from the position of the street exit closest to where you are going next. It is an estimate: the MTA publishes no stair positions on platforms, and there is no data at all for transfers. Once you know the best car and door, save it on the trip and it is shown from then on.
+
 Without a key, bus times are the timetable and no buses are drawn. For live buses, get a free MTA Bus Time API key (<https://bustime.mta.info/wiki/Developers/Index>) and give it to the server as `MTA_BUS_KEY`:
 
 - Codespaces: repository **Settings → Secrets and variables → Codespaces → New repository secret**, name `MTA_BUS_KEY`, then restart the codespace.

@@ -230,5 +230,15 @@ export interface CommuteLeg {
   headsign: string | null;
   source: 'live' | 'timetable' | 'estimate';
   coords: LngLat[];
+  /** subway legs only: where to be on the train when it gets to `to` */
+  door?: DoorAdvice;
+}
+export interface DoorAdvice {
+  /** station, line, direction and exit: what a saved car and door is filed under */
+  key: string;
+  changeTo: string | null;
+  /** estimate from the street exit's position; null when there is no basis for one */
+  position: 'front' | 'middle' | 'back' | null;
+  exit: { lon: number; lat: number; type: string; metres: number } | null;
 }
 export interface CommuteResponse { options: { depart: number; arrive: number; legs: CommuteLeg[] }[]; note: string }

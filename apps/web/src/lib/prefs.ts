@@ -19,6 +19,8 @@ export interface Prefs {
   home: Place | null;
   work: Place | null;
   showBuses: boolean;
+  /** car and door the rider has checked for themselves, by DoorAdvice.key */
+  doors: Record<string, { car: number; door: number }>;
 }
 
 export const PREFS_KEY = 'ntl.prefs.v1';
@@ -26,7 +28,7 @@ export const PREFS_KEY = 'ntl.prefs.v1';
 export function defaultPrefs(env: { reducedMotion?: boolean; lowPower?: boolean } = {}): Prefs {
   return {
     theme: 'dark', mode: env.lowPower ? '2d' : 'city', showSchedule: false, showStale: true, labels: true,
-    buildings: true, reduceMotion: !!env.reducedMotion, favStations: [], favRoutes: [], pins: [], presets: [], home: null, work: null, showBuses: true,
+    buildings: true, reduceMotion: !!env.reducedMotion, favStations: [], favRoutes: [], pins: [], presets: [], home: null, work: null, showBuses: true, doors: {},
   };
 }
 

@@ -30,6 +30,13 @@ async function main() {
     console.warn(`bus timetable unavailable (the commute planner will be off): ${(e as Error).message}`);
   }
   try {
+    const { loadEntrances } = await import('../doors/index.ts');
+    fs.rmSync(path.join(dir, 'entrances.json'), { force: true });
+    console.log(`station exits: ${(await loadEntrances(config.dataDir, config.entrancesUrl)).size} stations`);
+  } catch (e) {
+    console.warn(`station exits unavailable (no door estimates): ${(e as Error).message}`);
+  }
+  try {
     await download(config.stationsUrl, path.join(dir, 'stations-mta.json'));
     console.log('downloaded station metadata');
   } catch (e) {

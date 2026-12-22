@@ -12,6 +12,7 @@ import { Planner } from './api/planner.ts';
 import { createServer, type AppState } from './api/server.ts';
 import { BusModule, buildBusData, loadBusData } from './bus/index.ts';
 import { BusLive } from './bus/live.ts';
+import { loadEntrances, type Entrances } from './doors/index.ts';
 
 const log = (m: string) => console.log(`${new Date().toISOString()} ${m}`);
 
@@ -26,7 +27,10 @@ if (!busData) {
   catch (e) { log(`bus module off: ${(e as Error).message}`); }
 }
 const busLive = new BusLive(() => busData, { key: config.busKey, baseUrl: config.busBaseUrl, test: config.busTest, now, log });
-const bus = new BusModule(busData, busLive, () => ({ ctx: state.store.context, subway: state.planner }), now);
+let entrances: Entrances = new Map();
+try { entrances = await loadEntrances(config.dataDir, config.entrancesUrl); }
+catch (e) { log(`no door estimates: ${(e as Error).message}`); }
+const bus = new BusModule(busData, busLive, () => ({ ctx: state.store.context, subway: state.planner }), now, entrances);
 busLive.start(config.pollSeconds);
 log(config.busKey ? 'live bus feeds on' : 'no MTA_BUS_KEY: buses use the timetable only');
 

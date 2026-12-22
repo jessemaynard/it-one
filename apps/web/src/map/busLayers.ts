@@ -20,7 +20,7 @@ export function addBusLayers(map: MapLibre) {
   map.addLayer({ id: 'commute-walk', type: 'line', source: 'commute', layout: { 'line-cap': 'round' }, filter: ['==', ['get', 'kind'], 'walk'], paint: { 'line-color': '#409cff', 'line-width': 4, 'line-dasharray': [0.1, 2] } });
   map.addLayer({ id: 'bus-vehicles', type: 'circle', source: 'bus-vehicles', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 11], 'circle-color': color, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
   map.addLayer({ id: 'bus-vehicle-names', type: 'symbol', source: 'bus-vehicles', minzoom: 13.5, layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.5], 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#15171c', 'text-halo-width': 1.6 } });
-  map.addLayer({ id: 'spots', type: 'circle', source: 'spots', paint: { 'circle-radius': 9, 'circle-color': '#409cff', 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } });
+  map.addLayer({ id: 'spots', type: 'circle', source: 'spots', paint: { 'circle-radius': ['case', ['has', 'small'], 5, 9], 'circle-color': ['case', ['has', 'small'], '#ffb020', '#409cff'], 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } });
   map.addLayer({ id: 'spot-names', type: 'symbol', source: 'spots', layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#15171c', 'text-halo-width': 1.6 } });
 
   const set = (id: string, features: Feature<Geometry>[]) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(collection(features));
@@ -40,10 +40,13 @@ export function addBusLayers(map: MapLibre) {
     set('commute', chosenLegs(c).map((l) => feature({ type: 'LineString', coordinates: l.coords }, {
       kind: l.kind, color: l.kind === 'bus' ? colors.get(l.route as never)?.color ?? '#999' : l.kind === 'subway' ? app.get().network?.routes.find((r) => r.id === l.route)?.color ?? '#999' : '#409cff',
     })));
-    set('spots', (['home', 'work'] as const).flatMap((s) => {
-      const p = prefs[s];
-      return p ? [feature({ type: 'Point', coordinates: [p.lon, p.lat] }, { name: s === 'home' ? 'Home' : 'Work' })] : [];
-    }));
+    set('spots', [
+      ...(['home', 'work'] as const).flatMap((s) => {
+        const p = prefs[s];
+        return p ? [feature({ type: 'Point', coordinates: [p.lon, p.lat] }, { name: s === 'home' ? 'Home' : 'Work' })] : [];
+      }),
+      ...chosenLegs(c).flatMap((l) => (l.door?.exit ? [feature({ type: 'Point', coordinates: [l.door.exit.lon, l.door.exit.lat] }, { name: 'Exit', small: true })] : [])),
+    ]);
   };
   draw();
   const offs = [commute.subscribe(draw), app.subscribe(draw)];

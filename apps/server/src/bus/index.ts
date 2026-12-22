@@ -9,6 +9,7 @@ import { download } from '../static/build.ts';
 import { CommutePlanner } from './commute.ts';
 import { BUS_JSON, BUS_ZIP, parseBus, type BusData } from './data.ts';
 import { BusLive } from './live.ts';
+import type { Entrances } from '../doors/index.ts';
 
 /** `npm run data`: fetch the Brooklyn bus timetable and keep only what the module needs. */
 export async function buildBusData(dir: string, gtfsBaseUrl: string) {
@@ -32,12 +33,12 @@ const place = (v: any): Place | null =>
 export class BusModule {
   private planner: { for: Planner; value: CommutePlanner } | null = null;
 
-  constructor(private data: BusData | null, readonly live: BusLive, private context: () => { ctx: StaticContext; subway: Planner }, private clock: () => number) {}
+  constructor(private data: BusData | null, readonly live: BusLive, private context: () => { ctx: StaticContext; subway: Planner }, private clock: () => number, private entrances: Entrances = new Map()) {}
 
   private commute() {
     const { ctx, subway } = this.context();
     if (!this.data) return null;
-    if (this.planner?.for !== subway) this.planner = { for: subway, value: new CommutePlanner(ctx, subway, this.data, this.live) };
+    if (this.planner?.for !== subway) this.planner = { for: subway, value: new CommutePlanner(ctx, subway, this.data, this.live, this.entrances) };
     return this.planner.value;
   }
 

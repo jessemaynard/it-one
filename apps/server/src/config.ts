@@ -22,6 +22,7 @@ export const config = {
   busKey: (env.MTA_BUS_KEY ?? '').trim(),
   busBaseUrl: (env.BUS_BASE_URL ?? DEFAULT_BUS).replace(/\/$/, ''),
   busTest: !!env.BUS_BASE_URL && env.BUS_BASE_URL.replace(/\/$/, '') !== DEFAULT_BUS,
+  entrancesUrl: env.ENTRANCES_URL ?? 'https://data.ny.gov/resource/i9wp-a4ja.json?$limit=5000',
   pollSeconds: Math.max(15, Number(env.POLL_SECONDS ?? 30)),
   alertsPollSeconds: Math.max(30, Number(env.ALERTS_POLL_SECONDS ?? 60)),
   historyHours: Number(env.HISTORY_HOURS ?? 24),

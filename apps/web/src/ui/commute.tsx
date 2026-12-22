@@ -1,4 +1,4 @@
-import type { BusArrival, CommuteLeg, Place } from '@ntl/shared';
+import type { BusArrival, CommuteLeg, DoorAdvice, Place } from '@ntl/shared';
 import { useEffect, useState } from 'react';
 import { app, focusOn, setPrefs } from '../lib/app.ts';
 import { arrivals, commute, locate, plan, setSpot, showOption, type Spot } from '../lib/commute.ts';
@@ -58,6 +58,48 @@ function SpotRow({ spot }: { spot: Spot }) {
 
 const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
 
+const PLACE = { front: 'near the front of the train', middle: 'in the middle of the train', back: 'near the back of the train' };
+
+function Door({ advice }: { advice: DoorAdvice }) {
+  const doors = app.use((s) => s.prefs.doors);
+  const saved = doors[advice.key];
+  const [editing, setEditing] = useState(false);
+  const [car, setCar] = useState(saved?.car ?? 1);
+  const [door, setDoor] = useState(saved?.door ?? 1);
+  const select = (label: string, value: number, max: number, set: (n: number) => void) => (
+    <label className="flex items-center gap-1 text-[12px]">{label}
+      <select className="rounded-lg border border-line bg-bg px-1.5 py-1 text-[16px] md:text-[12px]" value={value} onChange={(e) => set(Number(e.target.value))}>
+        {Array.from({ length: max }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+      </select>
+    </label>
+  );
+  const save = (value: { car: number; door: number } | null) => {
+    const { [advice.key]: _old, ...rest } = doors;
+    setPrefs({ doors: value ? { ...rest, [advice.key]: value } : rest });
+    setEditing(false);
+  };
+  return (
+    <span className="my-1 block rounded-xl bg-hover px-2.5 py-1.5" data-testid="door">
+      <span className="block text-[12px] font-semibold">
+        {saved ? `Your spot: car ${saved.car} from the front, door ${saved.door}`
+          : advice.position ? `Ride ${PLACE[advice.position]}`
+            : advice.changeTo ? `Changing to the ${advice.changeTo}: no data on where its stairs are`
+              : 'No data on where to stand for this stop'}
+      </span>
+      {!saved && advice.position && advice.exit && <span className="block text-[11px] text-dim">Estimate: the closest street exit ({advice.exit.type.startsWith('Easement') ? 'exit' : advice.exit.type.toLowerCase()}, about {advice.exit.metres} m from where you are going) is toward that end.</span>}
+      {!editing && <button type="button" className="mt-0.5 text-[12px] font-semibold text-accent" onClick={() => setEditing(true)}>{saved ? 'Edit' : 'Save the exact car and door'}</button>}
+      {editing && (
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          {select('Car', car, 11, setCar)}
+          {select('Door', door, 4, setDoor)}
+          <Button onClick={() => save({ car, door })}>Save</Button>
+          {saved && <Button onClick={() => save(null)}>Forget</Button>}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Leg({ leg }: { leg: CommuteLeg }) {
   const text = leg.kind === 'walk'
     ? `Walk ${minutes(leg.arrive - leg.depart)} to ${leg.to.name}`
@@ -69,6 +111,7 @@ function Leg({ leg }: { leg: CommuteLeg }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13px]">{text}</span>
+        {leg.door && <Door advice={leg.door} />}
         {leg.kind !== 'walk' && <span className="block text-[11px] text-dim">{clock(leg.depart)} · {leg.source === 'live' ? 'live prediction' : 'timetable'}{leg.headsign ? ` · toward ${leg.headsign}` : ''}</span>}
       </span>
     </li>
