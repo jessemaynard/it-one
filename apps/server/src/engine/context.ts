@@ -50,15 +50,22 @@ export class StaticContext {
 
   /** Match a real-time trip id (e.g. "012150_1..S03R") to the timetable for its service date. */
   matchTrip(tripId: string, startDate: string): SchedTrip | null {
-    const candidates = this.byKey.get(tripId) ?? this.byLoose.get(loosen(tripId));
-    if (!candidates || !startDate) return candidates?.[0] ?? null;
+    const lists = [this.byKey.get(tripId), this.byLoose.get(loosen(tripId))];
+    if (!startDate) return (lists[0] ?? lists[1])?.[0] ?? null;
+    // exact id first, then ignoring the path variant;
     // trips starting after midnight belong to the previous service date (>24:00:00 times)
-    for (const date of [startDate, addDays(startDate, -1)]) {
-      const active = this.activeServices(date);
-      const hit = candidates.find((t) => active.has(t.serviceId));
-      if (hit) return hit;
+    for (const candidates of lists) {
+      for (const date of [startDate, addDays(startDate, -1)]) {
+        const active = this.activeServices(date);
+        const hit = candidates?.find((t) => active.has(t.serviceId));
+        if (hit) return hit;
+      }
     }
     return null;
+  }
+
+  hasStation(id: string): boolean {
+    return this.gtfs.stops.has(id);
   }
 
   /** Most common scheduled predecessor of `station` for this route and direction. */

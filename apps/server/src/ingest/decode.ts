@@ -29,6 +29,10 @@ export interface RtTrip {
 }
 export interface RtFeed { timestamp: number; trips: RtTrip[]; skipped: number }
 
+/** Ids the feeds use that the static timetable does not list. */
+export const normalizeRoute = (id: string) => (id === 'SS' ? 'SI' : id === '5X' ? '5' : id);
+const CANCELED = 3; // TripDescriptor.schedule_relationship
+const SKIPPED = 1; // StopTimeUpdate.schedule_relationship
 const STATUS: VehicleStatus[] = ['INCOMING_AT', 'STOPPED_AT', 'IN_TRANSIT_TO'];
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined) return null;
@@ -57,19 +61,23 @@ export function decodeFeed(bytes: Uint8Array): RtFeed {
     if (!t) {
       const m = /\.\.?([NS])/.exec(d.tripId);
       const direction: Direction = nyct && has(nyct, 'direction') ? (nyct.direction === 3 ? 'S' : 'N') : m?.[1] === 'S' ? 'S' : 'N';
-      trips.set(key, (t = { tripId: d.tripId, startDate, routeId: d.routeId === 'SS' ? 'SI' : d.routeId, direction, assigned: false, stops: [], vehicle: null }));
+      trips.set(key, (t = { tripId: d.tripId, startDate, routeId: normalizeRoute(d.routeId), direction, assigned: false, stops: [], vehicle: null }));
     }
     if (nyct?.isAssigned) t.assigned = true;
     return t;
   };
 
+  const canceled = new Set<string>();
   for (const e of msg.entity) {
+    if (e.isDeleted) continue;
+    const descriptor = e.tripUpdate?.trip ?? e.vehicle?.trip;
+    if (descriptor?.scheduleRelationship === CANCELED) canceled.add(`${descriptor.tripId}|${descriptor.startDate || ''}`);
     if (e.tripUpdate) {
       const t = get(e.tripUpdate.trip);
       if (!t) { skipped++; continue; }
       t.stops = [];
       for (const s of e.tripUpdate.stopTimeUpdate ?? []) {
-        if (!s.stopId) continue;
+        if (!s.stopId || s.scheduleRelationship === SKIPPED) continue;
         const n = ext(s, 'nyct_stop_time_update');
         const arrival = num(s.arrival?.time), departure = num(s.departure?.time);
         if (arrival === null && departure === null) continue;
@@ -91,5 +99,6 @@ export function decodeFeed(bytes: Uint8Array): RtFeed {
       };
     }
   }
+  for (const key of canceled) trips.delete(key);
   return { timestamp, trips: [...trips.values()], skipped };
 }

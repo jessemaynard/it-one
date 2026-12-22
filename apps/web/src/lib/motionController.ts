@@ -8,6 +8,7 @@ import {
   distance, distanceAt, pathFromSegments, pointAlong,
   type LngLat, type Path, type Segment, type Train,
 } from '@ntl/shared';
+import { evidenceTime, expired } from './freshness.ts';
 
 export const BLEND_SECONDS = 3;
 /** backwards corrections smaller than this are held, larger ones are shown */
@@ -25,7 +26,8 @@ export function geometryFor(keys: string[], segments: Record<string, Segment>): 
   const id = keys.join('|');
   let g = m.get(id);
   if (!g) {
-    const present = keys.filter((k) => segments[k]);
+    // with a segment missing (timetable changed under us) distances would be wrong: draw nothing
+    const present = keys.every((k) => segments[k]) ? keys : [];
     const path = pathFromSegments(present, segments);
     const starts: number[] = [];
     let at = 0;
@@ -81,12 +83,12 @@ export class MotionController {
   update(trains: Train[], segments: Record<string, Segment>, now: number) {
     const next = new Map<string, State>();
     for (const train of trains) {
-      if (train.classification === 'unknown') continue;
+      if (train.classification === 'unknown' || expired(train, now)) continue;
       let geometry: Geometry | null = null;
       let target: number | null = null;
       if (train.keyframes.length) {
         const g = geometryFor(train.path, segments);
-        if (g.path.coords.length) { geometry = g; target = distanceAt(train.keyframes, now); }
+        if (g.path.coords.length) { geometry = g; target = distanceAt(train.keyframes, evidenceTime(train, now)); }
       }
       const point = geometry && target !== null
         ? pointAlong(geometry.path, target)
@@ -101,7 +103,8 @@ export class MotionController {
         const mapped = geometry && prev.geometry && prev.d !== null ? mapDistance(prev.geometry, prev.d, geometry) : null;
         if (mapped !== null && target !== null && geometry) {
           const gap = target - mapped;
-          if (gap < 0 && -gap <= HOLD_METERS) { s.holding = true; s.d = mapped; }
+          // stale evidence is shown where it is supported, not held further along
+          if (gap < 0 && -gap <= HOLD_METERS && train.classification !== 'stale') { s.holding = true; s.d = mapped; }
           else if (Math.abs(gap) <= SNAP_METERS) { s.gap = gap; s.d = mapped; }
           const p = pointAlong(geometry.path, s.d!)!;
           s.position = p.position;
@@ -121,6 +124,7 @@ export class MotionController {
   frame(now: number): Shown[] {
     const out: Shown[] = [];
     for (const s of this.states.values()) {
+      if (expired(s.train, now)) continue;
       this.step(s, now);
       out.push(s);
     }
@@ -137,7 +141,7 @@ export class MotionController {
   private step(s: State, now: number) {
     const f = Math.max(0, Math.min(1, (now - s.blendStart) / BLEND_SECONDS));
     if (s.geometry && s.d !== null && !s.from) {
-      const target = distanceAt(s.train.keyframes, now)!;
+      const target = distanceAt(s.train.keyframes, evidenceTime(s.train, now))!;
       let d: number;
       if (s.holding) {
         d = Math.max(s.d, target);
@@ -155,7 +159,7 @@ export class MotionController {
       return;
     }
     if (s.from) {
-      const t = s.geometry ? distanceAt(s.train.keyframes, now)! : null;
+      const t = s.geometry ? distanceAt(s.train.keyframes, evidenceTime(s.train, now))! : null;
       const p = s.geometry ? pointAlong(s.geometry.path, t!)! : { position: s.train.reportedPosition!, bearing: s.bearing };
       const e = smooth(f);
       s.position = [s.from[0] + (p.position[0] - s.from[0]) * e, s.from[1] + (p.position[1] - s.from[1]) * e];

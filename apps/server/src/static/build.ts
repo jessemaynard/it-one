@@ -8,8 +8,11 @@ export const STATIC_FILES = ['gtfs_subway.zip', 'gtfs_supplemented.zip'] as cons
 export async function download(url: string, dest: string): Promise<void> {
   const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+  const body = Buffer.from(await res.arrayBuffer());
+  // a 200 error page must not replace a good timetable
+  if (dest.endsWith('.zip') && body.subarray(0, 2).toString() !== 'PK') throw new Error(`not a zip file: ${url}`);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.writeFileSync(`${dest}.tmp`, Buffer.from(await res.arrayBuffer()));
+  fs.writeFileSync(`${dest}.tmp`, body);
   fs.renameSync(`${dest}.tmp`, dest);
 }
 

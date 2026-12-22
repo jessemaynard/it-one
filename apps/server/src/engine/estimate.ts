@@ -8,7 +8,7 @@
  *  - keyframes are never extrapolated by clients;
  *  - no coordinates, speeds or confidence numbers are invented.
  */
-import type { Keyframe, PositionClass, Train } from '@ntl/shared';
+import { distanceAt, type Keyframe, type PositionClass, type Train } from '@ntl/shared';
 import type { RtStop, RtTrip } from '../ingest/decode.ts';
 import type { StaticContext } from './context.ts';
 
@@ -25,6 +25,7 @@ export interface Memory {
   nextStationId: string | null;
   lastStationId: string | null;  // confirmed left (dropped from predictions / reported beyond)
   leftAt: number | null;         // feed time when we first saw it gone
+  nextAt?: number | null;        // predicted arrival at nextStationId when last seen
 }
 
 export interface Priors { runTime(from: string, to: string): number | null }
@@ -32,14 +33,21 @@ export interface Priors { runTime(from: string, to: string): number | null }
 const at = (s: RtStop) => s.arrival ?? s.departure!;
 const leave = (s: RtStop) => s.departure ?? s.arrival!;
 
+/** A stop that vanishes while still predicted further ahead than this was skipped or rerouted around, not passed. */
+const PASSED_TOLERANCE = 90;
+
 export function updateMemory(mem: Memory | undefined, trip: RtTrip, feedTime: number): Memory {
-  const next = trip.stops[0]?.stationId ?? null;
-  if (!mem) return { nextStationId: next, lastStationId: null, leftAt: null };
-  if (next && mem.nextStationId && next !== mem.nextStationId) {
+  const first = trip.stops[0];
+  const next = first?.stationId ?? null;
+  const nextAt = first ? at(first) : null;
+  if (!mem) return { nextStationId: next, lastStationId: null, leftAt: null, nextAt };
+  if (!next) return mem;
+  if (mem.nextStationId && next !== mem.nextStationId) {
     const stillAhead = trip.stops.some((s) => s.stationId === mem.nextStationId);
-    if (!stillAhead) return { nextStationId: next, lastStationId: mem.nextStationId, leftAt: feedTime };
+    const due = mem.nextAt == null || mem.nextAt <= feedTime + PASSED_TOLERANCE;
+    if (!stillAhead && due) return { nextStationId: next, lastStationId: mem.nextStationId, leftAt: feedTime, nextAt };
   }
-  return { ...mem, nextStationId: next };
+  return { ...mem, nextStationId: next, nextAt };
 }
 
 export function estimate(
@@ -70,7 +78,11 @@ export function estimate(
     const i = sched.stops.indexOf(targetId);
     previous = i > 0 ? sched.stops[i - 1] : null;
   }
-  if (!previous && targetId !== originId) previous = ctx.usualPrevious(trip.routeId, trip.direction, targetId);
+  let assumedPrevious = false;
+  if (!previous && targetId !== originId) {
+    previous = ctx.usualPrevious(trip.routeId, trip.direction, targetId);
+    assumedPrevious = previous !== null;
+  }
 
   // Upcoming departure from the origin, train not there yet according to any evidence: not on the line.
   if (!statusStation && !observedPrevious && target && targetId === originId && leave(target) > now) return null;
@@ -96,7 +108,9 @@ export function estimate(
   let keyframes: Keyframe[] = [];
   let basis = '';
   const inLength = length(inbound);
-  const arrival = target ? at(target) : null;
+  // the vehicle may still name a station that predictions have already dropped: its arrival time is then unknown
+  const targetListed = !statusStation || statusIdx >= 0;
+  const arrival = target && targetListed ? at(target) : null;
   const departFromPrevious = (arr: number) =>
     observedPrevious && mem.leftAt !== null && mem.leftAt < arr
       ? mem.leftAt
@@ -134,30 +148,43 @@ export function estimate(
           keyframes.push({ t: feedTime, d: dTarget });
         }
       }
+    } else if (inbound?.length && v?.status && v.status !== 'STOPPED_AT') {
+      // en route with no usable arrival time: hold short of the station
+      basis = 'Reported approaching a station with no predicted arrival';
+      keyframes.push({ t: feedTime, d: inLength * (v.status === 'INCOMING_AT' ? 0.85 : 0.5) });
     } else {
       basis = 'Placed at next predicted station (previous station unknown)';
       keyframes.push({ t: feedTime, d: dTarget });
     }
   }
 
+  if (assumedPrevious && inbound?.length && v?.status !== 'STOPPED_AT') basis += '; previous station assumed from the usual pattern';
+
+  // coordinates from the source take the place of any inferred motion plan
+  if (v?.position) { path = []; keyframes = []; basis = 'Coordinates reported by the source'; }
+
   const feedAge = now - feedTime;
   const overdue = target ? now - leave(target) : 0;
   const silent = v?.timestamp ? now - v.timestamp : 0;
   let classification: PositionClass;
-  if (!path.length) classification = 'unknown';
+  if (!path.length && !v?.position) classification = 'unknown';
   else if (feedAge > LIMITS.feedStale || overdue > LIMITS.overdueStale || silent > LIMITS.vehicleStale) {
     classification = 'stale';
     basis += feedAge > LIMITS.feedStale ? '; feed is out of date' : overdue > LIMITS.overdueStale ? '; prediction overdue' : '; no movement reported recently';
     // freeze at what was supported when the evidence was published
     const t0 = Math.min(now, feedTime);
-    keyframes = freeze(keyframes, t0);
-  } else if (v?.position) { classification = 'reported'; basis = 'Coordinates reported by the source'; }
+    const d = distanceAt(keyframes, t0); // same curve the client animates
+    keyframes = d === null ? [] : [{ t: t0, d }];
+  } else if (v?.position) classification = 'reported';
   else if (!trip.assigned) { classification = 'schedule'; basis = `No train assigned yet; ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`; }
   else classification = 'estimated';
 
   const nextStationId = v?.status === 'STOPPED_AT' ? following?.stationId ?? null : targetId;
-  const rerouted = [[previous, targetId], [targetId, following?.stationId ?? null]]
-    .some(([a, b]) => a !== null && b !== null && !ctx.isScheduledPair(trip.routeId, a, b));
+  // compare the predicted stops; an inferred previous station can be several stops back after a missed poll
+  const ahead = [statusStation && statusIdx < 0 ? statusStation : null, ...stops.slice(idx).map((s) => s.stationId)]
+    .filter((s): s is string => s !== null && ctx.hasStation(s));
+  if (observedPrevious && previous && ahead.length === 1 && previous !== ahead[0]) ahead.unshift(previous);
+  const rerouted = ahead.some((b, i) => i > 0 && ahead[i - 1] !== b && !ctx.isScheduledPair(trip.routeId, ahead[i - 1], b));
 
   return {
     id: `${trip.tripId}|${trip.startDate}`,
@@ -181,15 +208,4 @@ export function estimate(
     vehicleTimestamp: v?.timestamp ?? null,
     rerouted,
   };
-}
-
-/** Collapse a motion plan to the single position it supports at time t (linear between keyframes). */
-function freeze(kf: Keyframe[], t: number): Keyframe[] {
-  if (!kf.length) return kf;
-  if (t <= kf[0].t) return [{ t, d: kf[0].d }];
-  for (let i = 1; i < kf.length; i++) {
-    const a = kf[i - 1], b = kf[i];
-    if (t <= b.t) return [{ t, d: a.d + ((b.d - a.d) * (t - a.t)) / (b.t - a.t || 1) }];
-  }
-  return [{ t, d: kf[kf.length - 1].d }];
 }

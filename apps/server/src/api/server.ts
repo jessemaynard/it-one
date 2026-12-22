@@ -40,6 +40,16 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
     if (res.writableLength > 4_000_000) return res.destroy(); // slow consumer: it will reconnect
     res.write(gzip ? zipped ?? block(text) : text);
   };
+  // a burst of reconnecting clients must not serialise and compress the same snapshot once each
+  let last: { snapshot: Snapshot; text: string; zipped: () => Buffer } | null = null;
+  const greeting = (snapshot: Snapshot) => {
+    if (last?.snapshot !== snapshot) {
+      let zipped: Buffer | null = null;
+      const text = frame(snapshot);
+      last = { snapshot, text, zipped: () => (zipped ??= block(text)) };
+    }
+    return last;
+  };
   /** Push the newest snapshot to every connected client (compressed once). */
   const broadcast = () => {
     cached = null;
@@ -69,7 +79,9 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
       });
       if (gzip) res.write(GZIP_HEADER);
       clients.set(res, gzip);
-      send(res, gzip, `retry: 5000\n\n${frame(current())}`);
+      send(res, gzip, 'retry: 5000\n\n');
+      const hello = greeting(current());
+      send(res, gzip, hello.text, gzip ? hello.zipped() : undefined);
       res.on('close', () => clients.delete(res));
     });
     api.get<{ Params: { id: string } }>('/trains/:id', (req, reply) => trainDetail(state().store, req.params.id) ?? reply.code(404).send({ error: 'train no longer in the feed' }));
@@ -77,7 +89,7 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
       state().network.stations.some((s) => s.id === req.params.id)
         ? arrivals(state().store, req.params.id, state().clock())
         : reply.code(404).send({ error: 'unknown station' }));
-    api.get('/alerts', () => ({ alerts: state().store.alerts, feed: state().store.feedStatuses().find((f) => f.kind === 'alerts')! }));
+    api.get('/alerts', () => ({ alerts: state().store.currentAlerts(), feed: state().store.feedStatuses().find((f) => f.kind === 'alerts')! }));
     api.get('/outages', () => ({ outages: state().store.outages, feed: state().store.feedStatuses().find((f) => f.kind === 'equipment')! }));
     api.get('/overview', () => overview(state().store, state().network, current()));
     api.get<{ Querystring: { minutes?: string } }>('/history', (req) => {
@@ -97,12 +109,18 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
     });
     // keep idle connections alive through proxies
     const beat = setInterval(() => { for (const [res, gzip] of clients) send(res, gzip, ': ping\n\n'); }, 20_000);
-    api.addHook('onClose', async () => { clearInterval(beat); for (const res of clients.keys()) res.end(); });
+    // preClose, not onClose: the latter only runs once every connection, including the streams, has ended
+    api.addHook('preClose', async () => { clearInterval(beat); for (const res of clients.keys()) res.end(); });
   }, { prefix: '/api' });
 
   const basemap = path.join(opts.dataDir, 'basemap');
   fs.mkdirSync(basemap, { recursive: true });
-  app.register(fastifyStatic, { root: basemap, prefix: '/basemap/', decorateReply: false });
+  app.register(fastifyStatic, {
+    root: basemap, prefix: '/basemap/', decorateReply: false,
+    // Chromium's HTTP cache can answer a range with an empty body after an aborted range request,
+    // which leaves holes in the map. The service worker keeps its own copy for offline use.
+    setHeaders: (reply: any, file: string) => { if (file.endsWith('.pmtiles')) reply.header('cache-control', 'no-store'); }, // v11 passes the Fastify reply
+  });
   const web = fs.existsSync(path.join(opts.webDir, 'index.html'));
   if (web) app.register(fastifyStatic, { root: opts.webDir, prefix: '/' });
   app.setNotFoundHandler((req, reply) =>

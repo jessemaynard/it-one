@@ -16,6 +16,7 @@
     "build": "npm run build -w @ntl/web",
     "start": "npm run start -w @ntl/server",
     "test": "vitest run",
+    "e2e": "node e2e/smoke.cjs",
     "typecheck": "tsc --noEmit -p apps/server && npm run typecheck -w @ntl/web"
   },
   "devDependencies": {

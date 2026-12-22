@@ -60,7 +60,16 @@ function accept(snapshot: Snapshot) {
   samples.push(snapshot.generatedAt - Date.now() / 1000);
   if (samples.length > 8) samples.shift();
   app.set({ snapshot, offset: clockOffset(samples), trains: new Map(snapshot.trains.map((t) => [t.id, t])) });
+  // the server refreshes its timetable while we are open: fetch the new geometry when trains use it
+  const segments = app.get().network?.segments;
+  if (segments && Date.now() - networkRefetched > 300_000 && snapshot.trains.some((t) => t.path.some((k) => !segments[k]))) {
+    networkRefetched = Date.now();
+    getJson<Network>('/api/network')
+      .then((n) => app.set({ network: n, stations: new Map(n.stations.map((s) => [s.id, s])) }))
+      .catch(() => {});
+  }
 }
+let networkRefetched = 0;
 
 export function connect(): () => void {
   let source: EventSource | null = null;

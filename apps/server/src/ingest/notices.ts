@@ -1,6 +1,7 @@
 /** Service alerts (Mercury JSON) and elevator/escalator outages. */
 import type { Alert, EquipmentOutage, Network } from '@ntl/shared';
 import { parentId } from '../static/gtfs.ts';
+import { normalizeRoute } from './decode.ts';
 
 const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').trim();
 
@@ -17,6 +18,9 @@ export function severityOf(type: string): Alert['severity'] {
   return 'info';
 }
 
+export const isActive = (periods: Alert['activePeriods'], now: number) =>
+  !periods.length || periods.some((p) => (p.start ?? 0) <= now && (p.end ?? Infinity) >= now);
+
 export function parseAlerts(json: any, now: number): { timestamp: number; alerts: Alert[] } {
   if (!json || !Array.isArray(json.entity) || !json.header) throw new Error('unexpected alerts payload');
   const alerts: Alert[] = [];
@@ -27,12 +31,12 @@ export function parseAlerts(json: any, now: number): { timestamp: number; alerts
     const header = english(a.header_text);
     if (!header) continue;
     const periods = (a.active_period ?? []).map((p: any) => ({ start: p.start ? Number(p.start) : null, end: p.end ? Number(p.end) : null }));
-    const activeNow = !periods.length || periods.some((p: Alert['activePeriods'][0]) => (p.start ?? 0) <= now && (p.end ?? Infinity) >= now);
+    const activeNow = isActive(periods, now);
     if (periods.length && periods.every((p: Alert['activePeriods'][0]) => p.end !== null && p.end < now)) continue;
     const type = m.alert_type ?? 'Service alert';
     const routeIds = new Set<string>(), stationIds = new Set<string>();
     for (const i of a.informed_entity ?? []) {
-      if (i.route_id) routeIds.add(i.route_id === 'SS' ? 'SI' : i.route_id);
+      if (i.route_id) routeIds.add(normalizeRoute(i.route_id));
       if (i.stop_id) stationIds.add(parentId(i.stop_id));
     }
     alerts.push({

@@ -2,6 +2,7 @@ import type { Arrival, Direction, Station, StationArrivals, TrainDetail } from '
 import { useEffect, useState, type ReactNode } from 'react';
 import { app, getJson, selectStation, selectTrain, setMode, setPrefs, webgl2 } from '../lib/app.ts';
 import { age, CLASS_INFO, clock, countdown, directionLabel, statusText } from '../lib/format.ts';
+import { classAt, troubledFeeds } from '../lib/freshness.ts';
 import { samePin, toggle, type Pin } from '../lib/prefs.ts';
 import { AlertCard, Bullet, Bullets, Button, ClassBadge, Empty, FavStation, Section, ShareButton, useNow } from './common.tsx';
 
@@ -89,8 +90,15 @@ function PlatformArrivals({ station, showName }: { station: Station; showName: b
       </Section>
     );
   };
+  const feeds = app.use((s) => s.snapshot?.feeds);
+  const troubled = troubledFeeds(feeds ?? [], station.routes);
   return (
     <div className="border-t border-line">
+      {troubled.length > 0 && (
+        <p role="alert" data-testid="arrivals-feed-warning" className="px-4 py-2 text-[13px] text-[#c77700] dark:text-[#ffb020]">
+          Live data for {troubled.flatMap((f) => f.routes).join(', ')} is unavailable or old. Arrivals may be missing or out of date.
+        </p>
+      )}
       {showName && <div className="flex items-center gap-2 px-4 pt-3 text-[13px] font-semibold">{station.name} <Bullets ids={station.routes} size={16} /></div>}
       {!data && !error && <div className="px-4 py-3"><Empty>Loading arrivals…</Empty></div>}
       {error && <div className="px-4 py-2 text-[13px] text-[#ff8a8f]" role="alert">Arrivals could not be refreshed ({error.message}).</div>}
@@ -190,8 +198,8 @@ export function TrainPanel({ id }: { id: string }) {
         <ShareButton />
       </Header>
       {gone && <p className="px-4 py-2 text-[13px] text-[#ffb020]">This train is no longer in the latest snapshot.</p>}
-      <Section title="Position" aside={<ClassBadge value={t.classification} />}>
-        <p className="text-[13px]">{CLASS_INFO[t.classification].explain}</p>
+      <Section title="Position" aside={<ClassBadge value={classAt(t, now)} />}>
+        <p className="text-[13px]">{CLASS_INFO[classAt(t, now)].explain}</p>
         <p className="mt-1 text-[12px] text-dim">{t.basis}</p>
         {t.rerouted && <p className="mt-1 text-[12px] text-dim">Its predicted stops differ from the scheduled patterns for this line.</p>}
       </Section>

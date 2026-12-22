@@ -23,6 +23,8 @@ const { app, broadcast } = createServer(() => state, config);
 // several feeds update within a few seconds of each other: publish them together
 let pending: NodeJS.Timeout | null = null;
 const publish = () => { pending ??= setTimeout(() => { pending = null; broadcast(); }, 3000); };
+// feeds in backoff publish rarely: keep clients' stale markings current regardless
+const heartbeat = setInterval(publish, 30_000);
 const stop = startPolling(feeds, store, config.mtaBaseUrl, (f) => (f.kind === 'trips' ? config.pollSeconds : f.kind === 'alerts' ? config.alertsPollSeconds : 300), publish, log);
 
 // the supplemented timetable is republished throughout the day
@@ -40,5 +42,5 @@ await app.listen({ port: config.port, host: config.host });
 log(`listening on http://${config.host}:${config.port} (source: ${config.source})${fs.existsSync(path.join(config.webDir, 'index.html')) ? '' : ' - web app not built'}`);
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(sig, async () => { stop(); clearInterval(refresh); await app.close(); history.close(); process.exit(0); });
+  process.once(sig, async () => { stop(); clearInterval(refresh); clearInterval(heartbeat); await app.close(); history.close(); process.exit(0); });
 }

@@ -5,7 +5,7 @@ import { estimate, LIMITS, updateMemory, type Memory, type Priors } from '../eng
 import { segKey } from '../static/network.ts';
 import type { FeedDef } from '../providers/mta-subway.ts';
 import { decodeFeed, type RtFeed, type RtTrip } from './decode.ts';
-import { parseAlerts, parseEquipment } from './notices.ts';
+import { isActive, parseAlerts, parseEquipment } from './notices.ts';
 import { History, LEAD_BUCKETS } from './history.ts';
 
 export interface TripState {
@@ -147,11 +147,21 @@ export class Store {
       const limit = s.kind === 'trips' ? LIMITS.feedStale : s.kind === 'alerts' ? 600 : 1800;
       let state: FeedState;
       if (s.lastSuccess === null) state = s.error ? 'down' : 'pending';
-      else if (now - s.feedTimestamp! > (s.kind === 'trips' ? LIMITS.feedDrop : 3600)) state = 'down';
-      // alerts are only republished on change, so judge them by when we last fetched successfully
-      else state = now - (s.kind === 'alerts' ? s.lastSuccess : s.feedTimestamp!) > limit ? 'stale' : 'ok';
+      else {
+        // alerts are only republished on change, so judge them by when we last fetched successfully
+        const age = now - (s.kind === 'alerts' ? s.lastSuccess : s.feedTimestamp!);
+        state = age > (s.kind === 'trips' ? LIMITS.feedDrop : 3600) ? 'down' : age > limit ? 'stale' : 'ok';
+      }
       return { ...s, state };
     });
+  }
+
+  /** Alerts with activity evaluated now, not when the feed was last downloaded. */
+  currentAlerts(): Alert[] {
+    const now = this.clock();
+    return this.alerts
+      .filter((a) => !a.activePeriods.length || a.activePeriods.some((p) => p.end === null || p.end >= now))
+      .map((a) => ({ ...a, activeNow: isActive(a.activePeriods, now) }));
   }
 
   snapshot(): Snapshot {

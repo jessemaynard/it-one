@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import { app, debug, selectStation, selectTrain, serverNow, setMode, type App } from '../lib/app.ts';
 import { layoutNetwork, offsetRight, segmentLevels, simplify, structureIndex, type Layout, type Structure, LEVEL } from '../lib/corridors.ts';
+import { classAt } from '../lib/freshness.ts';
 import { historyAt } from '../lib/history.ts';
 import { MotionController, segmentAt, type Shown } from '../lib/motionController.ts';
 import { routeVisible, trainVisible, type FilterContext } from '../lib/search.ts';
@@ -172,7 +173,8 @@ export function createEngine(container: HTMLElement) {
       followReadyAt = performance.now() + duration + 50;
       const t = s.train ? motion.get(s.train, serverNow()) : null;
       if (t) map.easeTo({ center: t.position, zoom: 15.2, pitch: 58, duration });
-    } else if (was && was.mode !== 'follow' && was.mode !== 'cinematic') {
+    // leaving follow or the tour keeps the current view, except in the flat modes, which must be level
+    } else if (was && ((was.mode !== 'follow' && was.mode !== 'cinematic') || CAMERA[s.mode]!.pitch === 0)) {
       map.easeTo({ ...CAMERA[s.mode]!, duration });
     }
   }
@@ -241,16 +243,17 @@ export function createEngine(container: HTMLElement) {
       for (const t of motion.frame(now)) {
         const tr = t.train;
         const selected = tr.id === s.train;
+        const cls = classAt(tr, now);
         if (!selected) {
-          if (tr.classification === 'schedule' && !s.prefs.showSchedule) continue;
-          if (tr.classification === 'stale' && !s.prefs.showStale) continue;
+          if (cls === 'schedule' && !s.prefs.showSchedule) continue;
+          if (cls === 'stale' && !s.prefs.showStale) continue;
           if (!trainVisible(tr, s.filters, ctx)) continue;
         }
         if (!inView(t.position)) continue;
         const m = meta(tr.routeId);
         items.push({
           id: tr.id, routeId: tr.routeId, label: m.label, position: place(t, s, mpp, zoom), bearing: t.bearing,
-          color: tr.classification === 'stale' ? [92, 98, 112, 200] : m.color, text: tr.classification === 'stale' ? [255, 255, 255, 255] : m.text, cls: tr.classification,
+          color: cls === 'stale' ? [92, 98, 112, 200] : m.color, text: cls === 'stale' ? [255, 255, 255, 255] : m.text, cls,
         });
       }
     }
@@ -334,9 +337,11 @@ export function createEngine(container: HTMLElement) {
       lastDensity = started;
       (map.getSource('density') as GeoJSONSource).setData({
         type: 'FeatureCollection',
-        features: motion.frame(now)
+        // during playback the layer shows the recorded positions, never live ones
+        features: (s.history ? items.map((i) => [i.position[0], i.position[1]]) : motion.frame(now)
           .filter((t) => t.train.classification !== 'schedule' && trainVisible(t.train, s.filters, ctx))
-          .map((t) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: t.position } })),
+          .map((t) => t.position))
+          .map((coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } })),
       });
     }
     perf.frames++;

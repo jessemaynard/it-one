@@ -1,6 +1,22 @@
-import type { FeedStatus, Snapshot } from '@ntl/shared';
+import type { FeedStatus, PositionClass, Snapshot, Train } from '@ntl/shared';
 
 export const STALE_AFTER = 90;
+export const DROP_AFTER = 600;
+
+/*
+ * The server marks and drops old trains, but only while snapshots keep arriving. These apply the
+ * same limits on the client, so a lost connection cannot leave old trains looking current.
+ */
+type Aged = Pick<Train, 'feedTimestamp' | 'classification'>;
+export const classAt = (t: Aged, now: number): PositionClass =>
+  t.feedTimestamp > 0 && now - t.feedTimestamp > STALE_AFTER && t.classification !== 'unknown' ? 'stale' : t.classification;
+/** Latest time at which a train's motion plan may still be followed. */
+export const evidenceTime = (t: Aged, now: number) => (t.feedTimestamp > 0 ? Math.min(now, t.feedTimestamp + STALE_AFTER) : now);
+export const expired = (t: Aged, now: number) => t.feedTimestamp > 0 && now - t.feedTimestamp > DROP_AFTER;
+
+/** Trip feeds serving any of these routes that are not currently delivering good data. */
+export const troubledFeeds = (feeds: FeedStatus[], routes: string[]) =>
+  feeds.filter((f) => f.kind === 'trips' && (f.state === 'down' || f.state === 'stale') && f.routes.some((r) => routes.includes(r)));
 
 export type Connection = 'connecting' | 'open' | 'retrying';
 export interface Health {

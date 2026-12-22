@@ -2,6 +2,7 @@ import type { AccuracyResponse, HistoryResponse, Overview, PlanResponse, Station
 import { useMemo, useState } from 'react';
 import { app, clearFilters, focusOn, getJson, selectStation, selectTrain, setFilters, setMode, setPrefs, setView } from '../lib/app.ts';
 import { age, clock, countdown } from '../lib/format.ts';
+import { troubledFeeds } from '../lib/freshness.ts';
 import { defaultPrefs, toggle } from '../lib/prefs.ts';
 import { nearest, search } from '../lib/search.ts';
 import { BOROUGHS, NO_FILTERS } from '../lib/urlState.ts';
@@ -246,6 +247,8 @@ function PinCard({ stationId, routeId, direction }: { stationId: string; routeId
   const pins = app.use((s) => s.prefs.pins);
   const generated = app.use((s) => s.snapshot?.generatedAt);
   const { data, error } = useApi<StationArrivals>(`/api/stations/${encodeURIComponent(stationId)}/arrivals`, 20000, generated);
+  const feeds = app.use((s) => s.snapshot?.feeds);
+  const feedDown = troubledFeeds(feeds ?? [], [routeId]).length > 0;
   const next = (data ? (direction === 'N' ? data.north : data.south) : []).filter((a) => a.routeId === routeId && a.arrival - now > -30).slice(0, 2);
   const dest = next[0]?.destinationId ? stations.get(next[0].destinationId)?.name : null;
   return (
@@ -256,7 +259,8 @@ function PinCard({ stationId, routeId, direction }: { stationId: string; routeId
         <span className="block truncate text-[11px] text-dim">{dest ? `toward ${dest}` : direction === 'N' ? 'northbound' : 'southbound'}</span>
       </button>
       <span className="text-right tabular-nums">
-        <span className="block text-base font-semibold">{error && !data ? '—' : next[0] ? countdown(next[0].arrival, now) : data ? 'none' : '…'}</span>
+        <span className="block text-base font-semibold">{error && !data ? '—' : next[0] ? countdown(next[0].arrival, now) : feedDown ? 'no data' : data ? 'none' : '…'}</span>
+        {feedDown && next[0] && <span className="block text-[11px] text-[#ffb020]">old data</span>}
         {next[1] && <span className="block text-[11px] text-dim">then {countdown(next[1].arrival, now)}</span>}
       </span>
       <Button label="Remove pin" onClick={() => setPrefs({ pins: pins.filter((p) => !(p.stationId === stationId && p.routeId === routeId && p.direction === direction)) })}>✕</Button>
@@ -354,6 +358,8 @@ function OverviewView() {
     getJson<HistoryResponse>(`/api/history?minutes=${minutes}`).then((h) => {
       if (!h.frames.length) return setHistoryError('No recorded positions yet.');
       setView('map');
+      const mode = app.get().mode;
+      if (mode === 'follow') setMode(app.get().prefs.mode);
       app.set({ history: { data: h, t: h.frames[0].t, playing: true, speed: 30 } });
     }).catch((e: Error) => setHistoryError(`History unavailable (${e.message}).`));
   };

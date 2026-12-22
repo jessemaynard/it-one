@@ -1,0 +1,70 @@
+# NYC Transit Live 3D
+
+A live 3D map of the New York City subway and Staten Island Railway built on public MTA data.
+Not affiliated with or endorsed by the MTA.
+
+- Train positions are derived on the server from GTFS-Realtime feeds and labelled
+  **reported**, **estimated**, **schedule-only**, **stale** or **unknown**.
+- City (3D buildings), Underground, Transit, 2D, Follow and Cinematic map modes.
+- Station arrivals, service alerts, elevator/escalator outages, system overview, favorites,
+  commute presets, timetable trip planner, history playback and prediction-accuracy tracking.
+- No API keys, paid services or third-party map tiles.
+
+> **Status:** verified against the real static timetable and against synthetic test feeds.
+> The live MTA real-time endpoints have **not** yet been exercised. See
+> [docs/ACCURACY_AND_LIMITATIONS.md](docs/ACCURACY_AND_LIMITATIONS.md).
+
+## Requirements
+Node.js 22.13 or newer. Python 3.11+ only to build the basemap. About 1 GB free memory for the server.
+
+## Run locally
+```bash
+npm ci
+npm run data        # static GTFS + station metadata (about 25 MB)
+
+# optional: buildings, streets, water and parks (downloads about 400 MB, once)
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r tools/geodata/requirements.txt
+python tools/geodata/build_basemap.py
+npm run data        # no-op for existing data; restart the server afterwards
+
+npm run build       # web app
+npm start           # http://127.0.0.1:8787
+```
+Development with hot reload: `npm run dev` (web on the Vite port, API on 8787).
+
+The computer running the server needs outbound HTTPS to `api-endpoint.mta.info`,
+`rrgtfsfeeds.s3.amazonaws.com` and `data.ny.gov`.
+
+## Docker
+```bash
+docker compose up --build              # includes the basemap
+BASEMAP=0 docker compose up --build    # quicker build, no buildings/streets
+```
+The port is published on localhost only.
+
+## Production
+Run the image behind a TLS reverse proxy (Caddy, nginx, a cloud load balancer). The proxy must not
+buffer `/api/stream`. Run **one** instance: the live state is in process memory. Keep the `history`
+volume if playback and accuracy statistics should survive restarts. Before publishing it, read the
+MTA developer terms and keep the on-screen attribution.
+
+Configuration is through environment variables; see [.env.example](.env.example).
+
+## Test
+```bash
+npm test            # unit and integration tests
+npm run typecheck
+E2E_URL=http://127.0.0.1:8787 npm run e2e   # browser smoke test; needs a running server and Chromium
+```
+To try the whole app without the live feeds, use the clearly labelled test feed:
+```bash
+npx tsx apps/server/test/fixture/feed-server.ts &
+MTA_BASE_URL=http://127.0.0.1:8790 npm start     # the UI shows a TEST DATA banner
+```
+
+## Documentation
+[Architecture](docs/ARCHITECTURE.md) · [Data sources](docs/DATA_SOURCES.md) ·
+[Research report](docs/RESEARCH.md) · [Accuracy and limitations](docs/ACCURACY_AND_LIMITATIONS.md) ·
+[Performance](docs/PERFORMANCE.md) · [QA report](docs/QA_REPORT.md) ·
+[Interfaces](docs/INTERFACES.md) · [Roadmap](docs/ROADMAP.md) · [Basemap](tools/geodata/README.md)

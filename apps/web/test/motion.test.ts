@@ -76,3 +76,29 @@ describe('MotionController', () => {
     expect(m.frame(0)[0].position).toEqual([-73.9, 40.75]);
   });
 });
+
+describe('evidence limits without new snapshots', () => {
+  const plan = [{ t: 1000, d: 0 }, { t: 1200, d: 2000 }];
+
+  it('stops advancing once the feed is stale and removes the train when it expires', () => {
+    const m = new MotionController();
+    m.update([train(plan, undefined, { feedTimestamp: 1000 })], segments, 1000);
+    const limit = x(m.frame(1090)[0].position);
+    expect(x(m.frame(1200)[0].position)).toBeCloseTo(limit, 5);
+    expect(limit).toBeLessThan(1000);
+    expect(m.frame(1601)).toHaveLength(0);
+  });
+
+  it('draws nothing for a path with geometry it does not have', () => {
+    const m = new MotionController();
+    m.update([train([{ t: 0, d: 1500 }], ['a>b', 'b>zz', 'c>d'])], segments, 0);
+    expect(m.frame(0)).toHaveLength(0);
+  });
+
+  it('does not hold a stale train further along than it is supported', () => {
+    const m = new MotionController();
+    m.update([train([{ t: 0, d: 800 }])], segments, 0);
+    m.update([train([{ t: 0, d: 700 }], undefined, { classification: 'stale' })], segments, 0);
+    expect(x(m.frame(BLEND_SECONDS)[0].position)).toBeCloseTo(700, -1);
+  });
+});

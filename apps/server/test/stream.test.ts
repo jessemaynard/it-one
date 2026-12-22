@@ -34,4 +34,21 @@ describe('live stream', () => {
     expect(received.match(/event: snapshot/g)!.length).toBeGreaterThanOrEqual(3);
     await app.close();
   });
+
+  it('closes promptly while a client is still connected', async () => {
+    const s = miniStatic();
+    const store = new Store(s.ctx, MTA_SUBWAY_FEEDS, new History(':memory:', 1), 'test', () => T0);
+    const state = { store, network: s.network, planner: new Planner(s.ctx), clock: () => T0, source: 'test' as const };
+    const { app } = createServer(() => state, { dataDir: '/tmp/ntl-test-data', webDir: '/nonexistent' });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as AddressInfo;
+    const { ended } = await new Promise<{ ended: Promise<void> }>((resolve) => {
+      http.get({ port, host: '127.0.0.1', path: '/api/stream' }, (res) => {
+        res.resume();
+        resolve({ ended: new Promise<void>((done) => res.on('close', () => done())) });
+      });
+    });
+    await app.close();
+    await ended;
+  }, 3000);
 });

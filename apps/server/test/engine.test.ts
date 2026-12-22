@@ -87,7 +87,7 @@ describe('position engine', () => {
     const before = decodeFeed(encodeFeed(T0 + 60, [{ id, stops: [['102', T0 + 120], ['103', T0 + 240]] }])).trips[0];
     const after = decodeFeed(encodeFeed(T0 + 150, [{ id, stops: [['103', T0 + 240]] }])).trips[0];
     const mem = updateMemory(updateMemory(undefined, before, T0 + 60), after, T0 + 150);
-    expect(mem).toEqual({ nextStationId: '103', lastStationId: '102', leftAt: T0 + 150 });
+    expect(mem).toMatchObject({ nextStationId: '103', lastStationId: '102', leftAt: T0 + 150 });
     const t = estimate(after, T0 + 150, T0 + 150, 'f', ctx, mem)!;
     expect(distanceAt(t.keyframes, T0 + 150)).toBeCloseTo(0, 0);
   });

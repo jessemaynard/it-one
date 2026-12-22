@@ -50,7 +50,7 @@ export function overview(store: Store, network: Network, snapshot: Snapshot): Ov
     if (t.assigned && t.classification !== 'stale' && t.nextStationId && eta !== null && eta >= -30 && eta <= 120) approaching.add(t.nextStationId);
   }
   const rank = { major: 3, minor: 2, info: 1 };
-  for (const a of store.alerts) {
+  for (const a of store.currentAlerts()) {
     if (!a.activeNow) continue;
     for (const r of a.routeIds) {
       const o = lines.get(r)?.official;

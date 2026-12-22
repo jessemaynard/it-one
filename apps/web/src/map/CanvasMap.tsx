@@ -1,6 +1,8 @@
 /** Top-down fallback for devices without WebGL2: routes, stations and trains on a 2D canvas. */
 import { useEffect, useRef } from 'react';
 import { app, selectStation, selectTrain, serverNow } from '../lib/app.ts';
+import { classAt } from '../lib/freshness.ts';
+import { historyAt } from '../lib/history.ts';
 import { MotionController } from '../lib/motionController.ts';
 import { routeVisible, trainVisible } from '../lib/search.ts';
 
@@ -46,8 +48,23 @@ export default function CanvasMap() {
         g.fill();
       }
       if (s.snapshot && s.snapshot !== seen) { seen = s.snapshot; motion.update(s.snapshot.trains, s.network.segments, serverNow()); }
-      for (const t of motion.frame(serverNow())) {
-        const c = t.train.classification;
+      // history playback replaces the live trains entirely
+      if (s.history) {
+        for (const h of historyAt(s.history.data.frames, s.history.t)) {
+          if (!routeVisible(h.routeId, s.filters, ctx)) continue;
+          g.beginPath();
+          g.arc(...px(h.lon, h.lat), 4, 0, 7);
+          g.fillStyle = colors.get(h.routeId) ?? '#888';
+          g.strokeStyle = '#ffbe3c';
+          g.lineWidth = 1.5;
+          g.fill();
+          g.stroke();
+        }
+        return;
+      }
+      const now = serverNow();
+      for (const t of motion.frame(now)) {
+        const c = classAt(t.train, now);
         if ((c === 'schedule' && !s.prefs.showSchedule) || (c === 'stale' && !s.prefs.showStale) || !trainVisible(t.train, s.filters, ctx)) continue;
         const [x, y] = px(...t.position);
         hits.push({ x, y, id: t.train.id, train: true });

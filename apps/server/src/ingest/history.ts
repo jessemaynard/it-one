@@ -19,7 +19,8 @@ export class History {
       CREATE TABLE IF NOT EXISTS frames(t INTEGER PRIMARY KEY, data BLOB);
       CREATE TABLE IF NOT EXISTS runs(segment TEXT, t INTEGER, seconds INTEGER);
       CREATE INDEX IF NOT EXISTS runs_seg ON runs(segment, t);
-      CREATE TABLE IF NOT EXISTS errors(t INTEGER, lead TEXT, error INTEGER);`);
+      CREATE TABLE IF NOT EXISTS errors(t INTEGER, lead TEXT, error INTEGER);
+      CREATE INDEX IF NOT EXISTS errors_lead ON errors(lead, t);`);
   }
 
   addFrame(frame: HistoryFrame) {
@@ -59,10 +60,15 @@ export class History {
 
   addError(t: number, lead: string, error: number) { this.db.prepare('INSERT INTO errors VALUES(?, ?, ?)').run(t, lead, error); }
 
-  accuracy(): { since: number | null; buckets: AccuracyBucket[] } {
+  private accuracyCache: { at: number; value: { since: number | null; buckets: AccuracyBucket[] } } | null = null;
+
+  /** Statistics over the most recent observations, recomputed at most once a minute. */
+  accuracy(maxSamples = 20_000): { since: number | null; buckets: AccuracyBucket[] } {
+    const now = Date.now();
+    if (this.accuracyCache && now - this.accuracyCache.at < 60_000) return this.accuracyCache.value;
     const since = (this.db.prepare('SELECT MIN(t) a FROM errors').get() as { a: number | null }).a;
     const buckets = LEAD_BUCKETS.flatMap(([lead]) => {
-      const errs = (this.db.prepare('SELECT error FROM errors WHERE lead = ?').all(lead) as { error: number }[]).map((r) => r.error);
+      const errs = (this.db.prepare('SELECT error FROM errors WHERE lead = ? ORDER BY t DESC LIMIT ?').all(lead, maxSamples) as { error: number }[]).map((r) => r.error);
       if (!errs.length) return [];
       const abs = errs.map(Math.abs).sort((a, b) => a - b);
       return [{
@@ -70,7 +76,9 @@ export class History {
         p90AbsErrorSeconds: abs[Math.floor((abs.length - 1) * 0.9)], meanBiasSeconds: Math.round(errs.reduce((a, b) => a + b, 0) / errs.length),
       }];
     });
-    return { since, buckets };
+    const value = { since, buckets };
+    if (buckets.length) this.accuracyCache = { at: now, value };
+    return value;
   }
 
   close() { this.db.close(); }
