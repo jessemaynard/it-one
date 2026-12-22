@@ -36,6 +36,13 @@ Development with hot reload: `npm run dev` (web on the Vite port, API on 8787).
 The computer running the server needs outbound HTTPS to `api-endpoint.mta.info`,
 `rrgtfsfeeds.s3.amazonaws.com` and `data.ny.gov`. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1`.
 
+## Try it on a phone (GitHub Codespaces)
+Create a codespace for this branch (**Code → Codespaces** on GitHub). `.devcontainer/` installs, builds and
+starts the app, then prints an `https://…-8787.app.github.dev/` address. The port is private: the phone's
+browser must be signed in to the same GitHub account. The codespace stops when idle, so this is for
+testing, not permanent hosting. Stop or delete it when done, to save your free allowance.
+To restart the app: `bash .devcontainer/start.sh` (log: `server.log`).
+
 ## Docker
 ```bash
 docker compose up --build              # includes the basemap

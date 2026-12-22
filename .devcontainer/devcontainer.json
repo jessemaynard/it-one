@@ -1,0 +1,9 @@
+{
+  "name": "NYC Transit Live 3D",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "hostRequirements": { "cpus": 2 },
+  "forwardPorts": [8787],
+  "portsAttributes": { "8787": { "label": "Transit map", "onAutoForward": "notify" } },
+  "updateContentCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}
