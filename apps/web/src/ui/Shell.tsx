@@ -21,20 +21,33 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" className="size-
 
 const MODE_LABEL: Record<Mode, string> = { city: 'City', underground: 'Underground', transit: 'Transit', '2d': '2D', follow: 'Follow', cinematic: 'Cinematic' };
 
+/** Phones show the first four views as tabs; the rest sit behind "More". */
+const PHONE_TABS: readonly View[] = VIEWS.slice(0, 4);
+
 function Nav() {
   const view = app.use((s) => s.view);
   const alerts = app.use((s) => s.alerts);
+  const [more, setMore] = useState(false);
   const major = alerts?.alerts.filter((a) => a.activeNow && a.severity === 'major').length ?? 0;
+  const tab = (active: boolean) => `relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium md:w-16 md:text-[10px] ${active ? 'bg-accent/15 text-accent' : 'text-dim hover:bg-hover hover:text-ink'}`;
+  const item = (v: View, className: string) => (
+    <button key={v} type="button" aria-current={view === v ? 'page' : undefined} aria-label={NAV[v].label} title={NAV[v].label} onClick={() => { setView(v); setMore(false); }} className={`${tab(view === v)} ${className}`}>
+      <Icon d={NAV[v].icon} />
+      {NAV[v].short}
+      {v === 'alerts' && major > 0 && <span className="absolute right-[18%] top-0.5 rounded-full bg-[#ff5a5f] px-1 text-[9px] font-bold text-black md:right-1">{major}</span>}
+    </button>
+  );
+  const rest = VIEWS.filter((v) => !PHONE_TABS.includes(v));
   return (
-    <nav aria-label="Main" className="glass pointer-events-auto z-30 flex justify-between gap-0.5 p-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-none max-md:border-x-0 max-md:pb-[max(4px,env(safe-area-inset-bottom))] md:absolute md:left-3 md:top-3 md:flex-col md:rounded-2xl">
-      {VIEWS.map((v) => (
-        <button key={v} type="button" aria-current={view === v ? 'page' : undefined} aria-label={NAV[v].label} title={NAV[v].label} onClick={() => setView(v)}
-          className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-medium md:w-16 ${view === v ? 'bg-accent/15 text-accent' : 'text-dim hover:bg-hover hover:text-ink'}`}>
-          <Icon d={NAV[v].icon} />
-          {NAV[v].short}
-          {v === 'alerts' && major > 0 && <span className="absolute right-1 top-0.5 rounded-full bg-[#ff5a5f] px-1 text-[9px] font-bold text-black">{major}</span>}
-        </button>
-      ))}
+    <nav aria-label="Main" className="glass pointer-events-auto z-30 flex justify-between max-md:z-40 gap-0.5 p-1 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[max(4px,env(safe-area-inset-bottom))] md:absolute md:left-3 md:top-3 md:flex-col md:rounded-2xl">
+      {VIEWS.map((v) => item(v, PHONE_TABS.includes(v) ? '' : 'max-md:hidden'))}
+      <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className={`${tab(more || rest.includes(view))} md:hidden`}>
+        <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
+        More
+      </button>
+      {more && (
+        <div className="glass absolute bottom-full right-1 mb-2 flex w-56 gap-0.5 rounded-2xl p-1 md:hidden">{rest.map((v) => item(v, ''))}</div>
+      )}
     </nav>
   );
 }
@@ -132,7 +145,7 @@ function Banners() {
       {snapshot?.source === 'test' && <div className={`${box} bg-[#b14cff] text-black`} data-testid="test-banner">TEST DATA — these are not real trains</div>}
       {networkError && !network && <div role="alert" className={`${box} bg-[#ff5a5f] text-black`}>The route network could not be loaded. Retrying…</div>}
       {h.banner && <div role="alert" data-testid="health-banner" className={`${box} ${h.level === 'degraded' ? 'bg-[#ffb020]' : 'bg-[#ff5a5f]'} text-black`}>{h.banner}</div>}
-      {mode === 'underground' && <div className={`${box} glass`}>Underground view · schematic vertical positioning, not to scale</div>}
+      {mode === 'underground' && <div className={`${box} glass !font-medium text-dim`}><span className="max-md:hidden">Underground view · schematic vertical positioning, not to scale</span><span className="md:hidden">Depth is schematic, not to scale</span></div>}
       {mode === 'transit' && <div className={`${box} glass`}>Simplified geographic transit map</div>}
       {!webgl2 && <div className={`${box} glass`}>This device has no WebGL2: showing the lightweight 2D map.</div>}
       {basemap === false && mode === 'city' && <div className={`${box} glass !font-normal text-dim`}>Street and building basemap not installed.</div>}
@@ -150,7 +163,7 @@ function ModeBar() {
       <div role="group" aria-label="Map mode" className="glass pointer-events-auto hidden gap-1 rounded-xl p-1 md:flex">
         {MODES.map((m) => <Button key={m} active={mode === m} disabled={!usable(m)} onClick={() => setMode(m)} className="!border-transparent aria-pressed:!border-accent">{MODE_LABEL[m]}</Button>)}
       </div>
-      <select aria-label="Map mode" className="glass pointer-events-auto rounded-xl px-2 py-2 text-[13px] text-ink md:hidden" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+      <select aria-label="Map mode" className="glass pointer-events-auto h-11 rounded-full px-4 text-[14px] font-medium text-ink md:hidden" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
         {MODES.map((m) => <option key={m} value={m} disabled={!usable(m)}>{MODE_LABEL[m]}</option>)}
       </select>
     </>
@@ -165,11 +178,11 @@ function FilterBar() {
   const select = 'rounded-lg border border-line bg-bg px-2 py-1.5 text-[13px] text-ink';
   return (
     <div className="pointer-events-auto relative">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`glass rounded-xl px-3 py-2 text-[13px] font-medium ${count ? 'text-accent' : ''}`}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`glass rounded-xl px-3 py-2 text-[13px] font-medium max-md:h-11 max-md:rounded-full max-md:px-4 max-md:text-[14px] ${count ? 'text-accent' : ''}`}>
         Filters{count ? ` · ${count}` : ''}
       </button>
       {open && (
-        <div className="glass absolute right-0 top-full z-40 mt-1 flex w-64 flex-col gap-2 rounded-xl p-3">
+        <div className="glass absolute right-0 top-full z-40 mt-1 flex w-64 max-md:bottom-full max-md:top-auto max-md:mb-2 flex-col gap-2 rounded-xl p-3">
           <select aria-label="Filter by borough" className={select} value={f.borough ?? ''} onChange={(e) => setFilters({ borough: (e.target.value || null) as never })}>
             <option value="">All boroughs</option>
             {BOROUGHS.map((b) => <option key={b}>{b}</option>)}
@@ -243,7 +256,7 @@ function Panels() {
   const view = app.use((s) => s.view);
   const station = app.use((s) => s.station);
   const train = app.use((s) => s.train);
-  const sheet = 'glass scroll pointer-events-auto z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[56px] max-md:rounded-t-2xl max-md:rounded-b-none md:absolute md:bottom-10 md:rounded-2xl';
+  const sheet = 'glass scroll pointer-events-auto z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[58px] max-md:rounded-t-2xl max-md:rounded-b-none md:absolute md:bottom-10 md:rounded-2xl';
   const detail = train ? <TrainPanel id={train} key={train} /> : station ? <StationPanel id={station} key={station} /> : null;
   const [tall, setTall] = useState(false);
   const Body = view !== 'map' ? VIEW_BODIES[view] : null;
@@ -287,6 +300,8 @@ export function Shell() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   const history = app.use((s) => !!s.history);
+  // on phones an open sheet covers the lower half, so the floating map buttons make way for it
+  const sheetOpen = app.use((s) => s.view !== 'map' || !!s.station || !!s.train);
   return (
     <div className="pointer-events-none absolute inset-0">
       <Nav />
@@ -296,19 +311,19 @@ export function Shell() {
           <span className="hidden flex-1 md:block" />
           <Status />
         </div>
-        <div className="flex items-start justify-end gap-2">
+        <div className={`flex items-start justify-end gap-2 max-md:fixed max-md:bottom-[92px] max-md:right-3 max-md:flex-col max-md:items-end ${sheetOpen || history ? 'max-md:hidden' : ''}`}>
           <ModeBar />
           <FilterBar />
         </div>
       </div>
-      <div className="absolute inset-x-2 top-[108px] z-10 md:left-24 md:right-3 md:top-[124px] xl:left-[480px] xl:right-[388px]"><Banners /></div>
+      <div className="absolute inset-x-2 top-[62px] z-10 md:left-24 md:right-3 md:top-[124px] xl:left-[480px] xl:right-[388px]"><Banners /></div>
       <Panels />
-      <div className={`absolute inset-x-2 bottom-[80px] flex flex-col items-center gap-1.5 md:bottom-7 md:left-24 ${history ? 'z-30' : ''}`}>
+      <div className={`absolute inset-x-2 bottom-[84px] flex flex-col items-center gap-1.5 md:bottom-7 md:left-24 ${history ? 'z-30' : ''}`}>
         <HistoryBar />
         <Legend />
       </div>
-      <footer className="pointer-events-auto absolute left-1 text-[10px] text-dim max-md:bottom-[58px] md:bottom-1 md:left-24">
-        <span className="rounded bg-panel px-1.5 py-0.5">Data: MTA · © OpenStreetMap contributors, Overture Maps Foundation</span>
+      <footer className="pointer-events-auto absolute left-1 text-[10px] text-dim max-md:bottom-[62px] md:bottom-1 md:left-24">
+        <span className="rounded bg-panel px-1.5 py-0.5"><span className="max-md:hidden">Data: MTA · © OpenStreetMap contributors, Overture Maps Foundation</span><span className="md:hidden">MTA · © OpenStreetMap · Overture</span></span>
       </footer>
     </div>
   );

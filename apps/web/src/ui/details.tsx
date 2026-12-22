@@ -200,6 +200,7 @@ export function TrainPanel({ id }: { id: string }) {
       {gone && <p className="px-4 py-2 text-[13px] text-[#ffb020]">This train is no longer in the latest snapshot.</p>}
       <Section title="Position" aside={<ClassBadge value={classAt(t, now)} />}>
         <p className="text-[13px]">{CLASS_INFO[classAt(t, now)].explain}</p>
+        <p className="mt-1 text-[11px] text-dim">The car drawn on the map is illustrative. The feeds do not say which car type runs a trip.</p>
         <p className="mt-1 text-[12px] text-dim">{t.basis}</p>
         {t.rerouted && <p className="mt-1 text-[12px] text-dim">Its predicted stops differ from the scheduled patterns for this line.</p>}
       </Section>

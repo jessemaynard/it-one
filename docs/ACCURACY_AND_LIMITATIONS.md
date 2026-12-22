@@ -74,3 +74,9 @@ No numerical confidence score, speed, occupancy, vehicle number or car model is 
   smoke test passed. The build environment could not pull the Dockerfile's `python:3.13-slim` and
   `node:22-slim` base images (registry rate limit), so Microsoft's fuller Python 3.13 and Node 22 images stood
   in, with host networking through a proxy. A package missing only from the slim images would not have shown.
+
+## Train appearance
+
+The 3D train is one representative stainless-steel subway car, drawn for every trip and larger than life when zoomed out.
+It does not indicate the car type, train length or position of individual cars; the feeds report none of these.
+The line-colour roof panel and bands are there for legibility, not copied from MTA liveries.

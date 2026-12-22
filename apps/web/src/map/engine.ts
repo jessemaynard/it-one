@@ -1,4 +1,5 @@
 /** Owns the MapLibre map, the deck.gl overlay and the animation loop. */
+import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core';
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
@@ -15,8 +16,8 @@ import { historyAt } from '../lib/history.ts';
 import { MotionController, segmentAt, type Shown } from '../lib/motionController.ts';
 import { routeVisible, trainVisible, type FilterContext } from '../lib/search.ts';
 import type { Mode } from '../lib/urlState.ts';
-import { applyPalette, baseStyle, basemapLayers, FONT, lineOffset, lineWidth, PALETTES, spacingAt } from './style.ts';
-import { trainMesh } from './trainMesh.ts';
+import { applyPalette, baseStyle, basemapLayers, FONT, lineOffset, lineWidth, PALETTES, sky, spacingAt } from './style.ts';
+import { trainAccent, trainBody } from './trainMesh.ts';
 
 maplibregl.setWorkerUrl(workerUrl);
 maplibregl.addProtocol('pmtiles', new Protocol().tile);
@@ -31,6 +32,13 @@ interface Item {
   id: string; routeId: string; label: string; position: [number, number, number]; bearing: number;
   color: RGBA; text: RGBA; cls: string;
 }
+
+// a soft key light and a cool fill so train bodies read as solids at any bearing
+const lighting = new LightingEffect({
+  ambient: new AmbientLight({ color: [255, 255, 255], intensity: 1.15 }),
+  key: new DirectionalLight({ color: [255, 244, 228], intensity: 1.5, direction: [-1, -2, -3] }),
+  fill: new DirectionalLight({ color: [150, 185, 255], intensity: 0.7, direction: [2, 1, -1] }),
+});
 
 export const perf = { frames: 0, buildMs: 0, trains: 0, drawn: 0 };
 
@@ -63,10 +71,11 @@ export function createEngine(container: HTMLElement) {
     maxBounds: [[-74.6, 40.3], [-73.3, 41.15]],
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-  const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
+  const overlay = new MapboxOverlay({ interleaved: false, layers: [], effects: [lighting] });
   map.addControl(overlay);
 
   const motion = new MotionController();
+  let framed = !!(initial.train || initial.station);
   let disposed = false;
   let loaded = false;
   let raf = 0;
@@ -265,7 +274,7 @@ export function createEngine(container: HTMLElement) {
     const stale = items.filter((i) => i.cls === 'stale');
     // recorded history has no heading, so it is drawn as dots
     const meshes = zoom >= 12.2 && !s.history;
-    const length = Math.max(110, mpp * Math.min(26, 8 + (zoom - 11) * 5));
+    const length = Math.max(45, mpp * Math.min(62, 14 + (zoom - 11) * 13));
     const flat = s.mode === '2d' || s.mode === 'transit';
     const top = (i: Item): [number, number, number] => [i.position[0], i.position[1], i.position[2] + (meshes && !flat ? length * 0.3 : 0)];
     const dot = Math.max(3, Math.min(6, (zoom - 8) * 1.5));
@@ -277,6 +286,10 @@ export function createEngine(container: HTMLElement) {
       getCursor: ({ isHovering }) => (isHovering ? 'pointer' : 'grab'),
       layers: [
         under && new PathLayer<(typeof undergroundPaths)[number]>({
+          id: 'u-glow', data: undergroundPaths, getPath: (d) => d.path, getColor: (d) => [d.color[0], d.color[1], d.color[2], 45],
+          getWidth: 13, widthUnits: 'pixels', jointRounded: true, capRounded: true, visible: zoom >= 12,
+        }),
+        under && new PathLayer<(typeof undergroundPaths)[number]>({
           id: 'u-paths', data: undergroundPaths, getPath: (d) => d.path, getColor: (d) => d.color,
           getWidth: 4, widthUnits: 'pixels', jointRounded: true,
         }),
@@ -287,8 +300,9 @@ export function createEngine(container: HTMLElement) {
         }),
         under && new ScatterplotLayer<Station>({
           id: 'u-stations', data: visibleStations, pickable: true, getPosition: (st) => [st.lon, st.lat, stationZ(st)],
-          radiusUnits: 'pixels', getRadius: (st) => (st.id === s.station ? 8 : 3.5), getFillColor: [244, 247, 252, 255],
-          stroked: true, getLineColor: [11, 15, 23, 255], lineWidthUnits: 'pixels', getLineWidth: 1,
+          radiusUnits: 'pixels', getRadius: (st) => (st.id === s.station ? 8 : zoom < 11.5 ? 1.4 : 3.5), getFillColor: [244, 247, 252, 255],
+          stroked: zoom >= 11.5, getLineColor: [11, 15, 23, 255], lineWidthUnits: 'pixels', getLineWidth: 1,
+          updateTriggers: { getRadius: [s.station, zoom < 11.5] },
         }),
         new ScatterplotLayer<Item>({
           id: 'selected', data: selected, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: 22,
@@ -303,24 +317,26 @@ export function createEngine(container: HTMLElement) {
           id: 'stale-ring', data: stale, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: meshes ? 13 : dot + 2.5,
           filled: false, stroked: true, lineWidthUnits: 'pixels', getLineWidth: 1.5, getLineColor: [255, 176, 32, 255],
         }),
-        meshes
-          ? new SimpleMeshLayer<Item>({
-              id: 'trains-mesh', data: solid, mesh: trainMesh as never, pickable: true, sizeScale: length,
-              getPosition: (i) => i.position, getColor: (i) => i.color, getOrientation: (i) => [0, -i.bearing, 0],
+        ...(meshes
+          ? ([['trains-mesh', trainBody], ['trains-accent', trainAccent]] as const).map(([id, mesh]) => new SimpleMeshLayer<Item>({
+              id, data: solid, mesh: mesh as never, pickable: true, sizeScale: length,
+              getPosition: (i) => i.position, getOrientation: (i) => [0, -i.bearing, 0],
+              // the body keeps its own steel colours (dimmed when stale); the accent takes the line colour
+              getColor: (i) => (id === 'trains-accent' ? i.color : i.cls === 'stale' ? [120, 124, 136] : [255, 255, 255]),
               getScale: flat ? [1, 1, 0.05] : [1, 1, 1],
-              material: { ambient: 0.75, diffuse: 0.45, shininess: 24, specularColor: [60, 60, 60] },
-            })
-          : new ScatterplotLayer<Item>({
+              material: { ambient: 0.6, diffuse: 0.55, shininess: 64, specularColor: [120, 128, 145] },
+            }))
+          : [new ScatterplotLayer<Item>({
               id: 'trains-dots', data: solid, pickable: true, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: dot,
               getFillColor: (i) => i.color, stroked: true, getLineColor: [255, 255, 255, 200], lineWidthUnits: 'pixels', getLineWidth: 0.8,
-            }),
+            })]),
         new ScatterplotLayer<Item>({
           id: 'trains-schedule', data: hollow, pickable: true, getPosition: (i) => i.position, radiusUnits: 'pixels',
           getRadius: meshes ? 8 : dot, filled: true, getFillColor: [0, 0, 0, 1], stroked: true, getLineColor: (i) => i.color,
           lineWidthUnits: 'pixels', getLineWidth: 2,
         }),
         zoom >= 13.4 && new TextLayer<Item>({
-          id: 'train-labels', data: solid, getPosition: top, getText: (i) => i.label, getSize: 11,
+          id: 'train-labels', data: solid, getPosition: top, getText: (i) => i.label, getSize: 11, getPixelOffset: [0, meshes ? -16 : 0],
           getColor: (i) => i.text, fontWeight: 700, fontFamily: 'Arial, sans-serif',
           background: true, getBackgroundColor: (i) => i.color, backgroundPadding: [4, 2],
           parameters: { depthCompare: 'always' }, characterSet: 'auto',
@@ -328,7 +344,7 @@ export function createEngine(container: HTMLElement) {
         // stale is marked by an amber badge, never by colour alone: several lines are grey themselves
         // zoomed out, the amber ring is enough; a badge per train would bury the map
         meshes && new TextLayer<Item>({
-          id: 'stale-badge', data: stale, getPosition: top, getText: () => '!', getSize: 12, getPixelOffset: [14, -10],
+          id: 'stale-badge', data: stale, getPosition: top, getText: () => '!', getSize: 12, getPixelOffset: [14, -22],
           getColor: [0, 0, 0, 255], fontWeight: 700, fontFamily: 'Arial, sans-serif',
           background: true, getBackgroundColor: [255, 176, 32, 255], backgroundPadding: [4, 1],
           parameters: { depthCompare: 'always' },
@@ -358,6 +374,33 @@ export function createEngine(container: HTMLElement) {
     perf.buildMs = perf.buildMs * 0.95 + (performance.now() - started) * 0.05;
   }
 
+  /** Opens on the whole subway (Staten Island aside, which would shrink everything else), sized to the screen. */
+  function frameSystem(s: App) {
+    framed = true;
+    const stations = s.network!.stations.filter((st) => st.borough !== 'Staten Island');
+    if (!stations.length || s.mode === 'follow' || s.mode === 'cinematic') return;
+    const phone = window.innerWidth < 768;
+    const flat = s.mode === '2d' || s.mode === 'transit';
+    // turned so Manhattan stands upright on tall screens
+    const bearing = flat ? 0 : phone ? 29 : CAMERA[s.mode]!.bearing;
+    const pad = phone ? { top: 70, bottom: 110, left: 12, right: 12 } : { top: 90, bottom: 60, left: 110, right: 30 };
+    // fit in screen axes: a rotated view of a lon/lat box would leave large empty margins
+    const cos = Math.cos((bearing * Math.PI) / 180), sin = Math.sin((bearing * Math.PI) / 180);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const st of stations) {
+      const m = maplibregl.MercatorCoordinate.fromLngLat([st.lon, st.lat]);
+      const u = m.x * cos + m.y * sin, v = m.y * cos - m.x * sin; // right and down on screen
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    const { clientWidth: w, clientHeight: h } = container;
+    const scale = Math.min((w - pad.left - pad.right) / (u1 - u0), (h - pad.top - pad.bottom) / (v1 - v0));
+    if (!(scale > 0)) return;
+    const u = (u0 + u1) / 2 - (pad.left - pad.right) / 2 / scale;
+    const v = (v0 + v1) / 2 - (pad.top - pad.bottom) / 2 / scale;
+    const center = new maplibregl.MercatorCoordinate(u * cos - v * sin, u * sin + v * cos).toLngLat();
+    map.jumpTo({ center, zoom: Math.log2(scale / 512), bearing, pitch: flat ? 0 : phone ? 25 : 35 });
+  }
+
   /** React to state changes. */
   function apply(s: App) {
     const was = prev;
@@ -372,6 +415,7 @@ export function createEngine(container: HTMLElement) {
     if (s.prefs.theme !== was?.prefs.theme) applyPalette(map, PALETTES[s.prefs.theme]);
     if (s.snapshot && (s.snapshot !== was?.snapshot || s.network !== was?.network)) motion.update(s.snapshot.trains, s.network!.segments, serverNow());
     camera(s, was);
+    if (!framed && s.network) frameSystem(s);
     if (s.focus && s.focus !== was?.focus) {
       const mobile = window.innerWidth < 768;
       const opts = { center: [s.focus.lon, s.focus.lat] as LngLat, zoom: s.focus.zoom, offset: (mobile ? [0, -window.innerHeight * 0.2] : [-60, 0]) as [number, number] };
@@ -442,6 +486,9 @@ export function createEngine(container: HTMLElement) {
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, ['case', ['==', ['get', 'selected'], 1], 5, 1.2], 13, ['case', ['==', ['get', 'selected'], 1], 9, ['==', ['get', 'hub'], 1], 5, 3.5], 16, ['case', ['==', ['get', 'selected'], 1], 13, ['==', ['get', 'hub'], 1], 9, 7]],
         'circle-color': p.stationFill, 'circle-stroke-color': p.stationRing, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 14, 2],
+        // far out only interchanges are drawn; every station is still tappable
+        'circle-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['any', ['==', ['get', 'selected'], 1], ['==', ['get', 'hub'], 1]], 0.9, 0], 12.3, 1],
+        'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['any', ['==', ['get', 'selected'], 1], ['==', ['get', 'hub'], 1]], 0.9, 0], 12.3, 1],
       },
     });
     map.addLayer({
@@ -449,6 +496,7 @@ export function createEngine(container: HTMLElement) {
       layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 11.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'symbol-sort-key': ['-', 1, ['get', 'hub']] },
       paint: { 'text-color': p.label, 'text-halo-color': p.halo, 'text-halo-width': 1.4 },
     });
+    map.setSky(sky(p));
     loaded = true;
     prev = null;
     void addBasemap();

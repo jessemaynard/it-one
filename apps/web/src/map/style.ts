@@ -1,11 +1,11 @@
 import type { LayerSpecification, Map as MapLibre, StyleSpecification } from 'maplibre-gl';
 
 export interface Palette {
-  bg: string; water: string; park: string; road: string; roadMajor: string; building: string; label: string; halo: string; stationFill: string; stationRing: string;
+  bg: string; water: string; park: string; road: string; roadMajor: string; building: string; buildingTall: string; label: string; halo: string; stationFill: string; stationRing: string;
 }
 export const PALETTES: Record<'dark' | 'light', Palette> = {
-  dark: { bg: '#0d121c', water: '#07233a', park: '#10251f', road: '#1d2534', roadMajor: '#2b3548', building: '#222b3c', label: '#e6ecf7', halo: '#0b0f17', stationFill: '#f4f7fc', stationRing: '#0b0f17' },
-  light: { bg: '#eef0f3', water: '#b9d8ee', park: '#d4e8cf', road: '#ffffff', roadMajor: '#f9f2dc', building: '#d9dce3', label: '#1b2436', halo: '#ffffff', stationFill: '#ffffff', stationRing: '#111827' },
+  dark: { bg: '#0b101b', water: '#06182c', park: '#0e2420', road: '#192132', roadMajor: '#27324a', building: '#222d44', buildingTall: '#4a5d86', label: '#e6ecf7', halo: '#0b0f17', stationFill: '#f4f7fc', stationRing: '#0b0f17' },
+  light: { bg: '#eef0f3', water: '#b9d8ee', park: '#d4e8cf', road: '#ffffff', roadMajor: '#f9f2dc', building: '#d9dce3', buildingTall: '#b9c1d3', label: '#1b2436', halo: '#ffffff', stationFill: '#ffffff', stationRing: '#111827' },
 };
 
 /** No glyphs or sprite URL: MapLibre draws labels with local fonts, so nothing leaves this origin. */
@@ -33,6 +33,9 @@ const byZoom = (expr: (v: number) => unknown) =>
 export const lineOffset = byZoom((v) => ['*', ['get', 'slot'], v]);
 export const lineWidth = (scale: number) => byZoom((v) => Math.max(1, v * 0.82 * scale));
 
+/** Taller buildings are lighter, so the skyline reads at a glance. */
+const buildingColor = (p: Palette) => ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 8], 10, p.building, 220, p.buildingTall] as never;
+
 export function basemapLayers(p: Palette): LayerSpecification[] {
   const major = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false];
   return [
@@ -49,23 +52,28 @@ export function basemapLayers(p: Palette): LayerSpecification[] {
     {
       id: 'building', type: 'fill-extrusion', source: 'base', 'source-layer': 'building', minzoom: 12.5,
       paint: {
-        'fill-extrusion-color': p.building,
+        'fill-extrusion-color': buildingColor(p),
+        'fill-extrusion-vertical-gradient': true,
         'fill-extrusion-height': ['coalesce', ['get', 'height'], 8],
         'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-        'fill-extrusion-opacity': 0.75,
+        'fill-extrusion-opacity': 0.85,
       },
     },
   ];
 }
 
+/** Horizon colours for tilted views. */
+export const sky = (p: Palette) => ({ 'sky-color': p.water, 'horizon-color': p.roadMajor, 'fog-color': p.bg, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 });
+
 export function applyPalette(map: MapLibre, p: Palette) {
+  map.setSky(sky(p));
   const set = (id: string, prop: string, v: unknown) => map.getLayer(id) && map.setPaintProperty(id, prop as never, v as never);
   set('bg', 'background-color', p.bg);
   set('land', 'fill-color', p.bg);
   set('water', 'fill-color', p.water);
   set('park', 'fill-color', p.park);
   set('road', 'line-color', ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], p.roadMajor, p.road]);
-  set('building', 'fill-extrusion-color', p.building);
+  set('building', 'fill-extrusion-color', buildingColor(p));
   set('station-labels', 'text-color', p.label);
   set('station-labels', 'text-halo-color', p.halo);
   set('stations', 'circle-color', p.stationFill);
