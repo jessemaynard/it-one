@@ -47,8 +47,6 @@ def s3_filesystem() -> fs.S3FileSystem:
     if proxy:
         kwargs["proxy_options"] = proxy
     ca = os.environ.get("SSL_CERT_FILE") or os.environ.get("REQUESTS_CA_BUNDLE")
-    if not ca and Path("/root/.ccr/ca-bundle.crt").exists():
-        ca = "/root/.ccr/ca-bundle.crt"
     if ca:
         kwargs["tls_ca_file_path"] = ca
     return fs.S3FileSystem(**kwargs)
