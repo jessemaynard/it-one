@@ -14,7 +14,7 @@ import { createServer, type AppState } from './api/server.ts';
 const log = (m: string) => console.log(`${new Date().toISOString()} ${m}`);
 
 const first = await loadStatic(config.dataDir, config.gtfsBaseUrl, now(), log);
-const history = new History(path.join(config.dataDir, `history-${config.source}.db`), config.historyHours);
+const history = new History(path.join(config.dataDir, 'history', `${config.source}.db`), config.historyHours);
 const store = new Store(first.ctx, feeds, history, config.source, now);
 let state: AppState = { store, network: first.network, planner: new Planner(first.ctx), clock: now, source: config.source };
 

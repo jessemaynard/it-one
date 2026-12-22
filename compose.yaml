@@ -1,0 +1,19 @@
+services:
+  transit:
+    build:
+      context: .
+      args:
+        BASEMAP: ${BASEMAP:-1}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+    ports:
+      # bound to localhost: put a TLS reverse proxy in front before exposing publicly
+      - "127.0.0.1:${PORT:-8787}:8787"
+    volumes:
+      - history:/app/data/history
+    restart: unless-stopped
+volumes:
+  history:
