@@ -1,0 +1,27 @@
+{
+  "name": "nyc-transit-live-3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "data": "npm run data -w @ntl/server",
+    "dev": "concurrently -k -n server,web \"npm run dev -w @ntl/server\" \"npm run dev -w @ntl/web\"",
+    "build": "npm run build -w @ntl/web",
+    "start": "npm run start -w @ntl/server",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p apps/server && npm run typecheck -w @ntl/web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9",
+    "vitest": "^5.1.2"
+  }
+}

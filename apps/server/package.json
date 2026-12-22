@@ -1,0 +1,20 @@
+{
+  "name": "@ntl/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "tsx src/static/build.ts",
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.4.2",
+    "@fastify/static": "^11.0.0",
+    "@ntl/shared": "^0.1.0",
+    "fastify": "^5.12.10",
+    "fflate": "^0.8.4",
+    "protobufjs": "^8.8.1",
+    "tsx": "^4.23.16"
+  }
+}
