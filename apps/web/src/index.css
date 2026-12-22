@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-bg: var(--bg);
+}
+
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0f17;
+  --ink: #f2f5fa;
+  --dim: #9aa6bb;
+  --panel: rgb(17 23 35 / 0.9);
+  --line: rgb(148 163 190 / 0.2);
+  --hover: rgb(148 163 190 / 0.14);
+  --accent: #56d4ff;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e9edf3;
+  --ink: #101623;
+  --dim: #48546b;
+  --panel: rgb(255 255 255 / 0.93);
+  --line: rgb(30 45 75 / 0.16);
+  --hover: rgb(30 45 75 / 0.08);
+  --accent: #0a6e94;
+}
+
+html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font-family: Inter, "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif; font-size: 14px; }
+.glass { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.maplibregl-map { font: inherit; }
+/* keep zoom controls clear of floating panels; touch devices pinch instead */
+.maplibregl-ctrl-bottom-right { bottom: 24px; }
+@media (max-width: 767px) { .maplibregl-ctrl-bottom-right { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

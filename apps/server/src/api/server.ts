@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { gzipSync, constants } from 'node:zlib';
+import { deflateRawSync, constants } from 'node:zlib';
 import type { ServerResponse } from 'node:http';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -13,6 +13,15 @@ import { arrivals, overview, trainDetail } from './views.ts';
 export interface AppState { store: Store; network: Network; planner: Planner; clock: () => number; source: 'live' | 'test' }
 
 const MAX_STREAMS = 500;
+
+/*
+ * Each compressed stream is ONE gzip member that is never finished: a header, then independently
+ * deflated, sync-flushed blocks. Independent blocks can be appended to any connection, so every
+ * update is compressed once however many clients there are. (Concatenating whole gzip members
+ * is rejected by browsers.)
+ */
+const GZIP_HEADER = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]);
+const block = (text: string) => deflateRawSync(text, { finishFlush: constants.Z_SYNC_FLUSH });
 
 export function createServer(state: () => AppState, opts: { dataDir: string; webDir: string }) {
   const app = Fastify({ logger: false });
@@ -29,7 +38,7 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
   const frame = (s: Snapshot) => `event: snapshot\ndata: ${JSON.stringify(s)}\n\n`;
   const send = (res: ServerResponse, gzip: boolean, text: string, zipped?: Buffer) => {
     if (res.writableLength > 4_000_000) return res.destroy(); // slow consumer: it will reconnect
-    res.write(gzip ? zipped ?? gzipSync(text, { finishFlush: constants.Z_SYNC_FLUSH }) : text);
+    res.write(gzip ? zipped ?? block(text) : text);
   };
   /** Push the newest snapshot to every connected client (compressed once). */
   const broadcast = () => {
@@ -38,7 +47,7 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
     state().store.record(snapshot);
     if (!clients.size) return;
     const text = frame(snapshot);
-    const zipped = gzipSync(text); // each message is a complete gzip member; concatenation is valid gzip
+    const zipped = block(text);
     for (const [res, gzip] of clients) send(res, gzip, text, zipped);
   };
 
@@ -58,6 +67,7 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
         'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no',
         ...(gzip ? { 'content-encoding': 'gzip' } : {}),
       });
+      if (gzip) res.write(GZIP_HEADER);
       clients.set(res, gzip);
       send(res, gzip, `retry: 5000\n\n${frame(current())}`);
       res.on('close', () => clients.delete(res));
