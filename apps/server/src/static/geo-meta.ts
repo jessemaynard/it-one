@@ -29,6 +29,17 @@ export function enrichStations(network: Network, dataDir: string): void {
       const polys: Ring[][] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
       if (polys.some((rings) => inPolygon(p, rings))) { s.borough = f.properties.name; break; }
     }
+    if (!s.borough) {
+      // waterfront stations can fall just outside the land polygon: nearest boundary within 500 m
+      let near = 500;
+      for (const f of boroughs?.features ?? []) {
+        const polys: Ring[][] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        for (const rings of polys) for (const v of rings[0]) {
+          const d = distance(p, v);
+          if (d < near) { near = d; s.borough = f.properties.name; }
+        }
+      }
+    }
     let best = 1500;
     for (const f of hoods?.features ?? []) {
       const d = distance(p, f.geometry.coordinates);

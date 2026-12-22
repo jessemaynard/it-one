@@ -1,0 +1,6 @@
+pyarrow==27.0.0
+shapely==2.2.0
+numpy==2.5.5
+tippecanoe==2.72.0
+pmtiles==3.8.2
+mapbox-vector-tile==2.3.0
