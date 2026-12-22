@@ -74,6 +74,9 @@ export class Store {
     const T = data.timestamp;
     const seen = new Set<string>();
     for (const trip of data.trips) {
+      // predictions include internal timing points that are not passenger stations
+      trip.stops = trip.stops.filter((s) => this.ctx.hasStation(s.stationId));
+      if (trip.vehicle?.stationId && !this.ctx.hasStation(trip.vehicle.stationId)) trip.vehicle = { ...trip.vehicle, stationId: null, status: null };
       const id = `${trip.tripId}|${trip.startDate}`;
       seen.add(id);
       const prior = this.trips.get(id);

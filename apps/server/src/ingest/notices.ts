@@ -50,9 +50,10 @@ export function parseAlerts(json: any, now: number): { timestamp: number; alerts
   return { timestamp: Number(json.header.timestamp) || now, alerts };
 }
 
+// punctuation and spacing differ between datasets ("Jay St-Metro Tech" vs "Jay St-MetroTech")
 const norm = (s: string) => s.toLowerCase()
-  .replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').replace(/\bstreet\b/g, 'st').replace(/\bavenue\b|\bave\b/g, 'av')
-  .replace(/[^a-z0-9]+/g, ' ').trim();
+  .replace(/\b(\d+)(?:st|nd|rd|th)\b(?=\s+(?:st|av|rd)\b)/g, '$1').replace(/\bstreet\b/g, 'st').replace(/\bavenue\b|\bave\b/g, 'av')
+  .replace(/[^a-z0-9]+/g, '');
 
 export function parseEquipment(json: any, network: Network): EquipmentOutage[] {
   if (!Array.isArray(json)) throw new Error('unexpected equipment payload');

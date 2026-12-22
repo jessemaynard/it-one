@@ -5,11 +5,37 @@
 |---|---|
 | Stations, routes, track geometry, timetable | real MTA static GTFS |
 | Position engine, ingestion, API, UI | automated tests and synthetic feeds built from the timetable |
-| Live MTA trip, alert, equipment feeds; station metadata | **not verified** (blocked network) |
-| Accuracy of estimated positions against reality | **not measured** |
+| Live MTA trip, alert, equipment feeds; station metadata | run against the live endpoints, 2026-12-21, about 22:15–22:45 New York time |
+| Accuracy of estimated positions against reality | **not measured** (no independent ground truth) |
+
+## Measured on live data
+One late-evening weekday window. Rush hour, weekends and overnight were **not** sampled.
+
+**MTA arrival predictions** versus the first "stopped at station" report (~30 s resolution):
+
+| Predicted this far ahead | Samples | Median error | 90th percentile | Mean (negative = arrived early) |
+|---|---|---|---|---|
+| 0–2 min | 2112 | 26 s | 61 s | −6 s |
+| 2–5 min | 1720 | 33 s | 82 s | −17 s |
+| 5–10 min | 915 | 42 s | 103 s | −38 s |
+
+The 10–20 minute group had only 17 samples, too few to report.
+
+**Position stability** (where the old and new motion plans put a train at the same instant; 4,393 comparisons
+over 8 minutes): median 0 m, 90th percentile 521 m, 99th 908 m, largest 3.1 km. The client blends these.
+The larger values come mostly from trains held at a station until the feed shows them elsewhere, then
+catching up about one station, and occasionally from trips that had no vehicle report and were
+further along than their predictions showed. Classification share: 95% estimated, 4% stale, 1% schedule-only.
+
+**Feed quirks handled**: an omitted vehicle status means "in transit" (the GTFS-RT default); trains not yet
+started appear as vehicles with future timestamps (ignored); "stopped at" can name a station already
+passed (treated as departed); predictions include non-station timing points (ignored); SIR trip ids use
+one dot where the timetable uses two. No trip feed carried coordinates, so no train was "reported".
+Some real-time trips (16 of 92 on B D F M in one sample) do not match a timetable trip; they are placed
+using the route's usual station order.
 
 ## What a train marker means
-The NYCT subway feeds are not expected to contain coordinates. A marker is an inference from "which
+The NYCT subway feeds contain no coordinates. A marker is an inference from "which
 station is next, and when it is predicted", drawn along the track between the two stations.
 - Between stations, progress is interpolated in time; real trains accelerate, brake and wait at signals.
 - A train is not moved past a station until the feed shows it left (one exception: a train reported

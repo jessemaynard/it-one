@@ -4,6 +4,8 @@ Independent review and test of the server, shared math and web client. All runti
 **test feed fixture** (`apps/server/test/fixture/feed-server.ts`), which synthesises feeds from the
 published timetable. It says nothing about how accurate positions are against the real railway.
 
+*Update: after this review, the app was run against the live feeds; several defects found there were fixed (see ACCURACY_AND_LIMITATIONS.md). The "live endpoints not verified" notes below describe the review as it was.*
+
 ## What was run
 
 | Check | How | Result |

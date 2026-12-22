@@ -1,5 +1,7 @@
 import type { FeedStatus, PositionClass, Snapshot, Train } from '@ntl/shared';
 
+/** MTA data terms: say the information may not be real time once it lags by more than a minute. */
+export const DELAYED_AFTER = 60;
 export const STALE_AFTER = 90;
 export const DROP_AFTER = 600;
 
@@ -50,5 +52,6 @@ export function health(snapshot: Snapshot | null, conn: Connection, now: number)
     const routes = [...new Set(bad.flatMap((f) => f.routes))].join(', ');
     return { level: 'degraded', label: 'Partial', age, banner: `Feed problem: live data for ${routes || bad.map((f) => f.label).join(', ')} is unavailable or old.` };
   }
+  if (age > DELAYED_AFTER) return { level: 'degraded', label: 'Delayed', age, banner: 'Data is more than a minute old and may not be real time.' };
   return { level: 'live', label: 'Live', age, banner: null };
 }

@@ -10,18 +10,16 @@
 - Static trip ids end in `<origin time>_<route>..<direction><variant>`, the key used to match real-time trips.
 - Overture Maps releases are readable from its public S3 bucket (see tools/geodata).
 
-## Not verifiable from the build environment
-`api-endpoint.mta.info`, `api.mta.info`, `www.mta.info`, `data.ny.gov` and NYC Open Data were blocked
-by the environment's network policy. Therefore the real-time feed contents, update cadence, NYCT
-extension fields, alert and equipment JSON shapes, station metadata columns and MTA terms of use come
-from prior published documentation, not from observation. The list to check once access exists:
-
-1. Every feed decodes; header timestamps advance; observed cadence.
-2. `is_assigned`, direction and track extensions populate.
-3. Share of trips with a vehicle entity and status; whether any carry coordinates.
-4. Real trip ids match the timetable (report the match rate), including SIR.
-5. Alerts and equipment JSON parse; station name matching rate for outages.
-6. Station dataset column names (`gtfs_stop_id`, `ada`, `ada_notes`, `borough`).
+## Live checks (added after network access was allowed)
+Run with `npx tsx apps/server/bench/validate-live.ts`.
+1. All 8 trip feeds, the alerts feed and the equipment feed responded and decoded.
+2. NYCT assignment, direction and track extensions populate.
+3. Most assigned trips have a vehicle entity; none had coordinates.
+4. Timetable match after fixing SIR ids: 123456-7-S 172/175, ACE 85/87, BDFM 76/92, G 18/18, JZ 21/21,
+   L 24/24, NQRW 72/74, SIR 7/7.
+5. Alerts: 156 parsed, 8 active. Outages: 25 current, 25 matched to stations.
+6. Station dataset: 496 rows with `gtfs_stop_id`, `borough`, `ada` (0/1/2), `ada_notes` ("NaN" = none).
+Observed values will differ at other times of day.
 
 ## Choices
 TypeScript end to end, Fastify, SSE, SQLite, React + MapLibre + deck.gl, Overture basemap.

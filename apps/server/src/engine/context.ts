@@ -22,7 +22,7 @@ export class StaticContext {
       (this.adjacency.get(from) ?? this.adjacency.set(from, []).get(from)!).push({ to, length: s.length });
     }
     for (const t of gtfs.trips) {
-      const suffix = t.id.slice(t.id.indexOf('_') + 1);
+      const suffix = normalizeTripId(t.id.slice(t.id.indexOf('_') + 1));
       push(this.byKey, suffix, t);
       push(this.byLoose, loosen(suffix), t);
       let pairs = this.routePairs.get(t.routeId);
@@ -50,7 +50,8 @@ export class StaticContext {
 
   /** Match a real-time trip id (e.g. "012150_1..S03R") to the timetable for its service date. */
   matchTrip(tripId: string, startDate: string): SchedTrip | null {
-    const lists = [this.byKey.get(tripId), this.byLoose.get(loosen(tripId))];
+    const id = normalizeTripId(tripId);
+    const lists = [this.byKey.get(id), this.byLoose.get(loosen(id))];
     if (!startDate) return (lists[0] ?? lists[1])?.[0] ?? null;
     // exact id first, then ignoring the path variant;
     // trips starting after midnight belong to the previous service date (>24:00:00 times)
@@ -124,5 +125,7 @@ export class StaticContext {
   }
 }
 
+/** The SIR feed writes "SI.S03R" where the timetable writes "SI..S03R". */
+const normalizeTripId = (id: string) => id.replace(/\.+(?=[NS])/, '..');
 const loosen = (id: string) => id.replace(/(\.\.?[NS]).*$/, '$1');
 function push<T>(m: Map<string, T[]>, k: string, v: T) { (m.get(k) ?? m.set(k, []).get(k)!).push(v); }

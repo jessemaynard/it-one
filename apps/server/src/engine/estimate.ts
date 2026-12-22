@@ -60,8 +60,14 @@ export function estimate(
   const sched = ctx.matchTrip(trip.tripId, trip.startDate);
   const run = (a: string, b: string) => priors?.runTime(a, b) ?? ctx.scheduledRun(a, b);
 
+  // "Stopped at X" when X has already left the predictions means the train has since moved on:
+  // the predictions are the newer evidence and X becomes the station it is coming from.
+  const movedOnFrom = v?.status === 'STOPPED_AT' && v.stationId && stops.length && !stops.some((s) => s.stationId === v.stationId)
+    ? v.stationId : null;
+  const status = movedOnFrom ? null : v?.status ?? null;
+
   // Station the train is at or heading to.
-  const statusStation = v?.status && v.stationId ? v.stationId : null;
+  const statusStation = status && v?.stationId ? v.stationId : null;
   const statusIdx = statusStation ? stops.findIndex((s) => s.stationId === statusStation) : -1;
   const idx = statusIdx >= 0 ? statusIdx : 0;
   const target = stops[idx] ?? null;
@@ -72,6 +78,8 @@ export function estimate(
 
   // Station it came from: observed > own timetable > usual pattern of the route.
   let previous: string | null = mem.lastStationId !== targetId ? mem.lastStationId : null;
+  // the report wins unless we watched a later station drop out after it was made
+  if (movedOnFrom && !(previous && mem.leftAt !== null && mem.leftAt > (v?.timestamp ?? 0))) previous = movedOnFrom;
   const observedPrevious = previous !== null;
   const originId = sched?.stops[0] ?? null;
   if (!previous && sched) {
@@ -85,7 +93,8 @@ export function estimate(
   }
 
   // Upcoming departure from the origin, train not there yet according to any evidence: not on the line.
-  if (!statusStation && !observedPrevious && target && targetId === originId && leave(target) > now) return null;
+  const atStation = status === 'STOPPED_AT' && statusStation;
+  if (!atStation && !observedPrevious && target && targetId === originId && leave(target) > now) return null;
 
   const lastPrediction = stops.length ? leave(stops[stops.length - 1]) : v?.timestamp ?? feedTime;
   if (now - lastPrediction > LIMITS.overdueDrop) return null;
@@ -112,7 +121,7 @@ export function estimate(
   const targetListed = !statusStation || statusIdx >= 0;
   const arrival = target && targetListed ? at(target) : null;
   const departFromPrevious = (arr: number) =>
-    observedPrevious && mem.leftAt !== null && mem.leftAt < arr
+    previous === mem.lastStationId && mem.leftAt !== null && mem.leftAt < arr
       ? mem.leftAt
       : arr - run(previous!, targetId);
 
@@ -123,7 +132,7 @@ export function estimate(
         if (a > from) keyframes.push({ t: from, d: dTarget }, { t: a, d: dFollowing });
       }
     };
-    if (v?.status === 'STOPPED_AT' && statusStation) {
+    if (status === 'STOPPED_AT' && statusStation) {
       const dep = target && statusIdx >= 0 ? leave(target) : null;
       basis = 'Reported stopped at station';
       keyframes.push({ t: feedTime, d: dTarget });
@@ -131,34 +140,36 @@ export function estimate(
     } else if (inbound?.length && arrival !== null) {
       const dPrev = 0;
       const start = departFromPrevious(arrival);
-      if (v?.status === 'INCOMING_AT') {
+      if (status === 'INCOMING_AT') {
         basis = 'Reported approaching station';
         keyframes.push({ t: feedTime, d: inLength * 0.85 }, { t: Math.max(arrival, feedTime + 10), d: dTarget });
       } else {
-        basis = v?.status === 'IN_TRANSIT_TO'
+        basis = status === 'IN_TRANSIT_TO'
           ? 'Reported in transit; position interpolated from predicted arrival'
           : 'Interpolated from predicted arrival (no vehicle status)';
         if (arrival > feedTime) {
           keyframes.push({ t: Math.min(start, arrival - 1), d: dPrev }, { t: arrival, d: dTarget });
           const dwellEnd = target ? leave(target) : arrival;
           if (dwellEnd > arrival) keyframes.push({ t: dwellEnd, d: dTarget });
-        } else if (v?.status === 'IN_TRANSIT_TO') {
+        } else if (status === 'IN_TRANSIT_TO') {
           keyframes.push({ t: feedTime, d: inLength * 0.95 }); // still en route per feed: hold short
         } else {
           keyframes.push({ t: feedTime, d: dTarget });
         }
       }
-    } else if (inbound?.length && v?.status && v.status !== 'STOPPED_AT') {
+    } else if (inbound?.length && status && status !== 'STOPPED_AT') {
       // en route with no usable arrival time: hold short of the station
       basis = 'Reported approaching a station with no predicted arrival';
-      keyframes.push({ t: feedTime, d: inLength * (v.status === 'INCOMING_AT' ? 0.85 : 0.5) });
+      keyframes.push({ t: feedTime, d: inLength * (status === 'INCOMING_AT' ? 0.85 : 0.5) });
     } else {
       basis = 'Placed at next predicted station (previous station unknown)';
       keyframes.push({ t: feedTime, d: dTarget });
     }
   }
 
-  if (assumedPrevious && inbound?.length && v?.status !== 'STOPPED_AT') basis += '; previous station assumed from the usual pattern';
+  if (movedOnFrom) basis += '; last vehicle report superseded by predictions';
+
+  if (assumedPrevious && inbound?.length && status !== 'STOPPED_AT') basis += '; previous station assumed from the usual pattern';
 
   // coordinates from the source take the place of any inferred motion plan
   if (v?.position) { path = []; keyframes = []; basis = 'Coordinates reported by the source'; }
@@ -179,7 +190,7 @@ export function estimate(
   else if (!trip.assigned) { classification = 'schedule'; basis = `No train assigned yet; ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`; }
   else classification = 'estimated';
 
-  const nextStationId = v?.status === 'STOPPED_AT' ? following?.stationId ?? null : targetId;
+  const nextStationId = status === 'STOPPED_AT' ? following?.stationId ?? null : targetId;
   // compare the predicted stops; an inferred previous station can be several stops back after a missed poll
   const ahead = [statusStation && statusIdx < 0 ? statusStation : null, ...stops.slice(idx).map((s) => s.stationId)]
     .filter((s): s is string => s !== null && ctx.hasStation(s));
@@ -195,11 +206,11 @@ export function estimate(
     classification,
     assigned: trip.assigned,
     basis,
-    status: v?.status ?? null,
+    status, // a superseded report is not shown as current
     statusStationId: statusStation,
-    lastStationId: v?.status === 'STOPPED_AT' ? statusStation : previous,
+    lastStationId: status === 'STOPPED_AT' ? statusStation : previous,
     nextStationId,
-    nextArrival: v?.status === 'STOPPED_AT' ? (following ? at(following) : null) : arrival,
+    nextArrival: status === 'STOPPED_AT' ? (following ? at(following) : null) : arrival,
     path,
     keyframes,
     reportedPosition: v?.position ?? null,

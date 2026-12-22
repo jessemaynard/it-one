@@ -10,8 +10,8 @@ Not affiliated with or endorsed by the MTA.
   commute presets, timetable trip planner, history playback and prediction-accuracy tracking.
 - No API keys, paid services or third-party map tiles.
 
-> **Status:** verified against the real static timetable and against synthetic test feeds.
-> The live MTA real-time endpoints have **not** yet been exercised. See
+> **Status:** run against the live MTA feeds on 2026-12-21 (late evening, New York). Train positions are
+> inferences that have not been compared with the real railway. See
 > [docs/ACCURACY_AND_LIMITATIONS.md](docs/ACCURACY_AND_LIMITATIONS.md).
 
 ## Requirements
@@ -34,7 +34,7 @@ npm start           # http://127.0.0.1:8787
 Development with hot reload: `npm run dev` (web on the Vite port, API on 8787).
 
 The computer running the server needs outbound HTTPS to `api-endpoint.mta.info`,
-`rrgtfsfeeds.s3.amazonaws.com` and `data.ny.gov`.
+`rrgtfsfeeds.s3.amazonaws.com` and `data.ny.gov`. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1`.
 
 ## Docker
 ```bash

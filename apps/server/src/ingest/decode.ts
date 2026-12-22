@@ -88,11 +88,13 @@ export function decodeFeed(bytes: Uint8Array): RtFeed {
       const v = e.vehicle;
       const t = get(v.trip);
       if (!t) { skipped++; continue; }
+      // NYCT lists trains that have not started with a future "last movement" time: not an observation
+      if ((num(v.timestamp) ?? 0) > timestamp + 60) continue;
       const position: LngLat | null = v.position && v.position.latitude > 40 && v.position.latitude < 41.5 && v.position.longitude < -73 && v.position.longitude > -75
         ? [v.position.longitude, v.position.latitude] : null;
       t.vehicle = {
-        // proto2: an absent enum is not the same as value 0 (INCOMING_AT)
-        status: has(v, 'currentStatus') ? STATUS[v.currentStatus] ?? null : null,
+        // GTFS-Realtime: an absent status means IN_TRANSIT_TO the named stop (most NYCT feeds omit it)
+        status: has(v, 'currentStatus') ? STATUS[v.currentStatus] ?? null : v.stopId ? 'IN_TRANSIT_TO' : null,
         stationId: v.stopId ? parentId(v.stopId) : null,
         timestamp: num(v.timestamp),
         position,

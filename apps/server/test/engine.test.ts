@@ -14,14 +14,14 @@ function run(trip: FakeTrip, feedTime = T0 + 180, now = feedTime, mem?: Memory) 
 const id = '036000_1..N01R';
 
 describe('decoder', () => {
-  it('reads NYCT extensions and distinguishes an absent status from INCOMING_AT', () => {
+  it('reads NYCT extensions and treats an absent status as in transit, distinct from INCOMING_AT', () => {
     const [a, b] = decodeFeed(encodeFeed(T0, [
       { id, stops: [['102', T0 + 60]], vehicle: { station: '102' } },
       { id: '036600_1..N01R', assigned: false, stops: [['102', T0 + 600]], vehicle: { station: '102', status: STATUS.INCOMING_AT } },
     ])).trips;
     expect(a.assigned).toBe(true);
     expect(a.stops[0].actualTrack).toBe('1');
-    expect(a.vehicle!.status).toBeNull();
+    expect(a.vehicle!.status).toBe('IN_TRANSIT_TO');
     expect(b.assigned).toBe(false);
     expect(b.vehicle!.status).toBe('INCOMING_AT');
   });

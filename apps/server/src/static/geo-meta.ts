@@ -57,7 +57,7 @@ export function enrichStations(network: Network, dataDir: string): void {
     if (r) {
       s.borough = boroughCode[r.borough] ?? s.borough;
       s.ada = r.ada === '1' ? 'full' : r.ada === '2' ? 'partial' : r.ada === '0' ? 'none' : null;
-      s.adaNotes = r.ada_notes || null;
+      s.adaNotes = r.ada_notes && r.ada_notes !== 'NaN' ? r.ada_notes : null;
     }
   }
 }
