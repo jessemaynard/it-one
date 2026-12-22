@@ -325,6 +325,13 @@ export function createEngine(container: HTMLElement) {
           background: true, getBackgroundColor: (i) => i.color, backgroundPadding: [4, 2],
           parameters: { depthCompare: 'always' }, characterSet: 'auto',
         }),
+        // stale is marked by an amber badge, never by colour alone: several lines are grey themselves
+        new TextLayer<Item>({
+          id: 'stale-badge', data: stale, getPosition: top, getText: () => '!', getSize: 12, getPixelOffset: [meshes ? 14 : 8, -10],
+          getColor: [0, 0, 0, 255], fontWeight: 700, fontFamily: 'Arial, sans-serif',
+          background: true, getBackgroundColor: [255, 176, 32, 255], backgroundPadding: [4, 1],
+          parameters: { depthCompare: 'always' },
+        }),
         under && zoom >= 13.8 && new TextLayer<Station>({
           id: 'u-labels', data: visibleStations, getPosition: (st) => [st.lon, st.lat, stationZ(st)], getText: (st) => st.name,
           getSize: 11, getPixelOffset: [0, 14], getColor: s.prefs.theme === 'dark' ? [230, 236, 247, 255] : [20, 30, 50, 255],

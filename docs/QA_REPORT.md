@@ -70,7 +70,7 @@ Server
 - At junctions, a train with no timetable match is assumed to come from the most common branch.
 - A genuine pass more than 90 s earlier than predicted is treated as a skip until the next observation.
 - On mobile, a station or train tapped near the middle of the map ends up behind the bottom sheet.
-- The shuttle's official grey is close to the stale grey; only the amber ring separates them.
+- (Since fixed) The shuttle and L greys are close to the stale grey; stale trains now also carry an amber "!" badge.
 - History replay applies the line filter only (not borough, direction or destination).
 - History requested over several hours is thinned until replay shows gaps (the interface offers up to 3 hours).
 - No request rate limiting; one client can use all 500 stream slots. Add limits at a reverse proxy before public use.

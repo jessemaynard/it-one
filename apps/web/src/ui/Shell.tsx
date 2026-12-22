@@ -200,7 +200,7 @@ function Legend() {
       <span className="flex items-center gap-1.5"><i className={`${dot} bg-accent ring-2 ring-ink`} />Reported</span>
       <span className="flex items-center gap-1.5"><i className={`${dot} bg-accent`} />Estimated</span>
       {showSchedule && <span className="flex items-center gap-1.5"><i className={`${dot} border-2 border-accent`} />Schedule only</span>}
-      <span className="flex items-center gap-1.5"><i className={`${dot} bg-[#5c6270] ring-2 ring-[#ffb020]`} />Stale (grey)</span>
+      <span className="flex items-center gap-1.5"><i className="inline-flex size-3.5 items-center justify-center rounded-full bg-[#ffb020] text-[10px] font-bold leading-none text-black">!</i>Stale</span>
     </div>
   );
 }
@@ -301,7 +301,7 @@ export function Shell() {
           <FilterBar />
         </div>
       </div>
-      <div className="absolute inset-x-2 top-[108px] z-10 md:left-[480px] md:right-[388px] md:top-[124px]"><Banners /></div>
+      <div className="absolute inset-x-2 top-[108px] z-10 md:left-24 md:right-3 md:top-[124px] xl:left-[480px] xl:right-[388px]"><Banners /></div>
       <Panels />
       <div className={`absolute inset-x-2 bottom-[80px] flex flex-col items-center gap-1.5 md:bottom-7 md:left-24 ${history ? 'z-30' : ''}`}>
         <HistoryBar />

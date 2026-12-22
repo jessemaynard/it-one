@@ -71,8 +71,8 @@ export default function CanvasMap() {
         g.beginPath();
         g.arc(x, y, t.train.id === s.train ? 9 : 5, 0, 7);
         g.fillStyle = c === 'stale' ? '#808896' : (colors.get(t.train.routeId) ?? '#888');
-        g.strokeStyle = c === 'schedule' ? g.fillStyle : '#fff';
-        g.lineWidth = c === 'reported' || c === 'schedule' ? 2 : 0.6;
+        g.strokeStyle = c === 'schedule' ? g.fillStyle : c === 'stale' ? '#ffb020' : '#fff';
+        g.lineWidth = c === 'reported' || c === 'schedule' || c === 'stale' ? 2 : 0.6;
         if (c !== 'schedule') g.fill();
         g.stroke();
       }

@@ -457,7 +457,7 @@ function Settings() {
       </Section>
       <Section title="Trains shown">
         <Check label="Schedule-only trips (hollow rings)" checked={p.showSchedule} onChange={(v) => setPrefs({ showSchedule: v })} />
-        <Check label="Stale trains (grey)" checked={p.showStale} onChange={(v) => setPrefs({ showStale: v })} />
+        <Check label="Stale trains (amber !)" checked={p.showStale} onChange={(v) => setPrefs({ showStale: v })} />
       </Section>
       <Section title="Filters">
         <Button onClick={clearFilters} disabled={JSON.stringify(filters) === JSON.stringify(NO_FILTERS)}>Clear all filters</Button>
