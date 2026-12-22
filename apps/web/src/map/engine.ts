@@ -1,7 +1,7 @@
 /** Owns the MapLibre map, the deck.gl overlay and the animation loop. */
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core';
 import { MapboxOverlay } from '@deck.gl/mapbox';
-import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
+import { IconLayer, LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
 import { type LngLat, type Network, type Station, type BasemapInfo } from '@ntl/shared';
 import * as maplibregl from 'maplibre-gl';
@@ -17,7 +17,8 @@ import { MotionController, segmentAt, type Shown } from '../lib/motionController
 import { routeVisible, trainVisible, type FilterContext } from '../lib/search.ts';
 import type { Mode } from '../lib/urlState.ts';
 import { applyPalette, baseStyle, basemapLayers, FONT, lineOffset, lineWidth, PALETTES, sky, spacingAt } from './style.ts';
-import { trainAccent, trainBody } from './trainMesh.ts';
+import { bulletIcon } from './bullet.ts';
+import { CARS, carOf } from './trainMesh.ts';
 
 maplibregl.setWorkerUrl(workerUrl);
 maplibregl.addProtocol('pmtiles', new Protocol().tile);
@@ -274,7 +275,7 @@ export function createEngine(container: HTMLElement) {
     const stale = items.filter((i) => i.cls === 'stale');
     // recorded history has no heading, so it is drawn as dots
     const meshes = zoom >= 12.2 && !s.history;
-    const length = Math.max(45, mpp * Math.min(62, 14 + (zoom - 11) * 13));
+    const length = Math.max(45, mpp * Math.min(48, 12 + (zoom - 11) * 9));
     const flat = s.mode === '2d' || s.mode === 'transit';
     const top = (i: Item): [number, number, number] => [i.position[0], i.position[1], i.position[2] + (meshes && !flat ? length * 0.3 : 0)];
     const dot = Math.max(3, Math.min(6, (zoom - 8) * 1.5));
@@ -306,7 +307,7 @@ export function createEngine(container: HTMLElement) {
         }),
         new ScatterplotLayer<Item>({
           id: 'selected', data: selected, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: 22,
-          getFillColor: [86, 212, 255, 70], stroked: true, getLineColor: [86, 212, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 2,
+          getFillColor: [64, 156, 255, 70], stroked: true, getLineColor: [64, 156, 255, 255], lineWidthUnits: 'pixels', getLineWidth: 2,
         }),
         new ScatterplotLayer<Item>({
           id: 'reported-ring', data: marked, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: meshes ? 13 : dot + 2.5,
@@ -318,14 +319,17 @@ export function createEngine(container: HTMLElement) {
           filled: false, stroked: true, lineWidthUnits: 'pixels', getLineWidth: 1.5, getLineColor: [255, 176, 32, 255],
         }),
         ...(meshes
-          ? ([['trains-mesh', trainBody], ['trains-accent', trainAccent]] as const).map(([id, mesh]) => new SimpleMeshLayer<Item>({
-              id, data: solid, mesh: mesh as never, pickable: true, sizeScale: length,
-              getPosition: (i) => i.position, getOrientation: (i) => [0, -i.bearing, 0],
-              // the body keeps its own steel colours (dimmed when stale); the accent takes the line colour
-              getColor: (i) => (id === 'trains-accent' ? i.color : i.cls === 'stale' ? [120, 124, 136] : [255, 255, 255]),
-              getScale: flat ? [1, 1, 0.05] : [1, 1, 1],
-              material: { ambient: 0.6, diffuse: 0.55, shininess: 64, specularColor: [120, 128, 145] },
-            }))
+          ? (['a', 'b'] as const).flatMap((division) => {
+              const data = solid.filter((i) => carOf(i.routeId) === division);
+              return (['body', 'signs'] as const).map((part) => new SimpleMeshLayer<Item>({
+                id: `trains-${division}-${part}`, data, mesh: CARS[division][part] as never, pickable: true, sizeScale: length,
+                getPosition: (i) => i.position, getOrientation: (i) => [0, -i.bearing, 0],
+                // the body keeps its own steel colours (dimmed when stale); the signs take the line colour
+                getColor: (i) => (part === 'signs' ? i.color : i.cls === 'stale' ? [120, 124, 136] : [255, 255, 255]),
+                getScale: flat ? [1, 1, 0.05] : [1, 1, 1],
+                material: { ambient: 0.62, diffuse: 0.55, shininess: 80, specularColor: [140, 150, 170] },
+              }));
+            })
           : [new ScatterplotLayer<Item>({
               id: 'trains-dots', data: solid, pickable: true, getPosition: (i) => i.position, radiusUnits: 'pixels', getRadius: dot,
               getFillColor: (i) => i.color, stroked: true, getLineColor: [255, 255, 255, 200], lineWidthUnits: 'pixels', getLineWidth: 0.8,
@@ -335,16 +339,15 @@ export function createEngine(container: HTMLElement) {
           getRadius: meshes ? 8 : dot, filled: true, getFillColor: [0, 0, 0, 1], stroked: true, getLineColor: (i) => i.color,
           lineWidthUnits: 'pixels', getLineWidth: 2,
         }),
-        zoom >= 13.4 && new TextLayer<Item>({
-          id: 'train-labels', data: solid, getPosition: top, getText: (i) => i.label, getSize: 11, getPixelOffset: [0, meshes ? -16 : 0],
-          getColor: (i) => i.text, fontWeight: 700, fontFamily: 'Arial, sans-serif',
-          background: true, getBackgroundColor: (i) => i.color, backgroundPadding: [4, 2],
-          parameters: { depthCompare: 'always' }, characterSet: 'auto',
+        // round route bullets above the cars, as on the trains and station signs
+        meshes && new IconLayer<Item>({
+          id: 'train-bullets', data: solid, pickable: true, getPosition: top,
+          getIcon: (i) => bulletIcon(i.label, i.color, i.text), getSize: zoom >= 13.4 ? 19 : 14, getPixelOffset: [0, -16],
+          parameters: { depthCompare: 'always' },
         }),
-        // stale is marked by an amber badge, never by colour alone: several lines are grey themselves
         // zoomed out, the amber ring is enough; a badge per train would bury the map
         meshes && new TextLayer<Item>({
-          id: 'stale-badge', data: stale, getPosition: top, getText: () => '!', getSize: 12, getPixelOffset: [14, -22],
+          id: 'stale-badge', data: stale, getPosition: top, getText: () => '!', getSize: 12, getPixelOffset: [12, -26],
           getColor: [0, 0, 0, 255], fontWeight: 700, fontFamily: 'Arial, sans-serif',
           background: true, getBackgroundColor: [255, 176, 32, 255], backgroundPadding: [4, 1],
           parameters: { depthCompare: 'always' },

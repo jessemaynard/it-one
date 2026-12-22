@@ -77,6 +77,7 @@ No numerical confidence score, speed, occupancy, vehicle number or car model is 
 
 ## Train appearance
 
-The 3D train is one representative stainless-steel subway car, drawn for every trip and larger than life when zoomed out.
-It does not indicate the car type, train length or position of individual cars; the feeds report none of these.
-The line-colour roof panel and bands are there for legibility, not copied from MTA liveries.
+The 3D trains are generic stainless-steel cars modelled on the look of the current fleet, drawn larger than life.
+Numbered lines get a shorter three-door car and lettered lines a longer four-door car, matching the two divisions.
+The car class, train length and position of individual cars are not in the feeds and are not indicated.
+No MTA logos are used.

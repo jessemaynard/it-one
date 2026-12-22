@@ -17,7 +17,7 @@ const NAV: Record<View, { label: string; short: string; icon: string }> = {
   overview: { label: 'System Overview', short: 'System', icon: 'M4 20V10m5 10V4m6 16v-7m5 7V8' },
   settings: { label: 'Settings', short: 'Settings', icon: 'M4 7h10m4 0h2M4 17h4m4 0h8M16 5v4M10 15v4' },
 };
-const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+const Icon = ({ d, className = 'size-[22px]' }: { d: string; className?: string }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 
 const MODE_LABEL: Record<Mode, string> = { city: 'City', underground: 'Underground', transit: 'Transit', '2d': '2D', follow: 'Follow', cinematic: 'Cinematic' };
 
@@ -29,7 +29,7 @@ function Nav() {
   const alerts = app.use((s) => s.alerts);
   const [more, setMore] = useState(false);
   const major = alerts?.alerts.filter((a) => a.activeNow && a.severity === 'major').length ?? 0;
-  const tab = (active: boolean) => `relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium md:w-16 md:text-[10px] ${active ? 'bg-accent/15 text-accent' : 'text-dim hover:bg-hover hover:text-ink'}`;
+  const tab = (active: boolean) => `press relative flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium tracking-tight md:w-16 ${active ? 'text-accent md:bg-hover' : 'text-dim hover:text-ink md:hover:bg-hover'}`;
   const item = (v: View, className: string) => (
     <button key={v} type="button" aria-current={view === v ? 'page' : undefined} aria-label={NAV[v].label} title={NAV[v].label} onClick={() => { setView(v); setMore(false); }} className={`${tab(view === v)} ${className}`}>
       <Icon d={NAV[v].icon} />
@@ -80,6 +80,7 @@ function Search() {
   };
   return (
     <div className="relative min-w-0 flex-1 md:w-80 md:flex-none">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-dim"><Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4" className="size-[18px]" /></span>
       <input
         ref={ref} role="combobox" aria-expanded={hits.length > 0} aria-controls="search-results" aria-label="Search stations, neighborhoods, lines and destinations"
         placeholder="Search station, area, line" value={q} autoComplete="off"
@@ -90,7 +91,7 @@ function Search() {
           else if (e.key === 'Enter' && hits[index]) pick(hits[index]);
           else if (e.key === 'Escape') { setQ(''); e.stopPropagation(); }
         }}
-        className="glass w-full rounded-xl px-3.5 py-2.5 text-[14px] text-ink placeholder:text-dim"
+        className="glass w-full rounded-2xl py-3 pl-11 pr-3.5 text-[16px] text-ink placeholder:text-dim md:text-[14px]"
       />
       {q && (
         <ul id="search-results" role="listbox" className="glass scroll absolute inset-x-0 top-full z-40 mt-1 max-h-80 rounded-xl p-1">
@@ -122,8 +123,8 @@ function Status() {
   const h = replay ? { level: 'none' as const, label: 'History', age: null } : live;
   const color = replay ? '#ffbe3c' : { live: '#3ddc84', degraded: '#ffb020', stale: '#ff5a5f', none: '#8b95a8' }[h.level];
   return (
-    <button type="button" data-testid="status" onClick={() => setView('overview')} className="glass pointer-events-auto flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-[13px]" aria-label={`Data status: ${h.label}, age ${age(h.age)}`}>
-      <span className="size-2.5 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
+    <button type="button" data-testid="status" onClick={() => setView('overview')} className="glass press pointer-events-auto flex shrink-0 items-center gap-2 self-stretch rounded-2xl px-3.5 text-[13px]" aria-label={`Data status: ${h.label}, age ${age(h.age)}`}>
+      <span className="size-2.5 rounded-full" style={{ background: color }} />
       <span className="font-semibold">{h.label}</span>
       <span className="tabular-nums text-dim">{h.age === null ? '' : age(h.age)}</span>
     </button>
@@ -139,7 +140,7 @@ function Banners() {
   const mode = app.use((s) => s.mode);
   const basemap = app.use((s) => s.basemap);
   const h = health(snapshot, conn, serverNow());
-  const box = 'pointer-events-auto max-w-full rounded-lg px-3 py-1.5 text-center text-[12px] font-semibold shadow-lg';
+  const box = 'pointer-events-auto max-w-full rounded-full px-3.5 py-1.5 text-center text-[12px] font-semibold shadow-lg';
   return (
     <div className="flex flex-col items-center gap-1.5" aria-live="polite">
       {snapshot?.source === 'test' && <div className={`${box} bg-[#b14cff] text-black`} data-testid="test-banner">TEST DATA — these are not real trains</div>}
@@ -163,9 +164,12 @@ function ModeBar() {
       <div role="group" aria-label="Map mode" className="glass pointer-events-auto hidden gap-1 rounded-xl p-1 md:flex">
         {MODES.map((m) => <Button key={m} active={mode === m} disabled={!usable(m)} onClick={() => setMode(m)} className="!border-transparent aria-pressed:!border-accent">{MODE_LABEL[m]}</Button>)}
       </div>
-      <select aria-label="Map mode" className="glass pointer-events-auto h-11 rounded-full px-4 text-[14px] font-medium text-ink md:hidden" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-        {MODES.map((m) => <option key={m} value={m} disabled={!usable(m)}>{MODE_LABEL[m]}</option>)}
-      </select>
+      <div className="glass float press pointer-events-auto relative text-ink md:hidden" title={`Map mode: ${MODE_LABEL[mode]}`}>
+        <Icon d="m12 4 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5" />
+        <select aria-label="Map mode" className="absolute inset-0 size-full cursor-pointer rounded-full text-[16px] opacity-0" value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+          {MODES.map((m) => <option key={m} value={m} disabled={!usable(m)}>{MODE_LABEL[m]}</option>)}
+        </select>
+      </div>
     </>
   );
 }
@@ -178,8 +182,12 @@ function FilterBar() {
   const select = 'rounded-lg border border-line bg-bg px-2 py-1.5 text-[13px] text-ink';
   return (
     <div className="pointer-events-auto relative">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`glass rounded-xl px-3 py-2 text-[13px] font-medium max-md:h-11 max-md:rounded-full max-md:px-4 max-md:text-[14px] ${count ? 'text-accent' : ''}`}>
-        Filters{count ? ` · ${count}` : ''}
+      <button type="button" aria-expanded={open} aria-label="Filters" onClick={() => setOpen(!open)} className={`glass press rounded-2xl px-3.5 py-2 text-[13px] font-medium max-md:grid max-md:size-12 max-md:place-items-center max-md:rounded-full max-md:p-0 ${count ? 'text-accent' : ''}`}>
+        <span className="max-md:hidden">Filters{count ? ` · ${count}` : ''}</span>
+        <span className="relative md:hidden">
+          <Icon d="M4 7h16M7 12h10m-7 5h4" />
+          {count > 0 && <span className="absolute -right-2.5 -top-2.5 grid size-4 place-items-center rounded-full bg-accent text-[10px] font-bold text-white">{count}</span>}
+        </span>
       </button>
       {open && (
         <div className="glass absolute right-0 top-full z-40 mt-1 flex w-64 max-md:bottom-full max-md:top-auto max-md:mb-2 flex-col gap-2 rounded-xl p-3">
@@ -256,13 +264,13 @@ function Panels() {
   const view = app.use((s) => s.view);
   const station = app.use((s) => s.station);
   const train = app.use((s) => s.train);
-  const sheet = 'glass scroll pointer-events-auto z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[58px] max-md:rounded-t-2xl max-md:rounded-b-none md:absolute md:bottom-10 md:rounded-2xl';
+  const sheet = 'glass sheet scroll pointer-events-auto z-20 max-md:fixed max-md:inset-x-0 max-md:bottom-[58px] max-md:rounded-t-[28px] max-md:rounded-b-none md:absolute md:bottom-10 md:rounded-3xl';
   const detail = train ? <TrainPanel id={train} key={train} /> : station ? <StationPanel id={station} key={station} /> : null;
   const [tall, setTall] = useState(false);
   const Body = view !== 'map' ? VIEW_BODIES[view] : null;
   const grip = (
-    <button type="button" aria-label={tall ? 'Shrink panel' : 'Expand panel'} onClick={() => setTall(!tall)} className="sticky top-0 z-20 flex w-full justify-center bg-panel py-1.5 md:hidden">
-      <span className="h-1 w-10 rounded-full bg-dim/60" />
+    <button type="button" aria-label={tall ? 'Shrink panel' : 'Expand panel'} onClick={() => setTall(!tall)} className="sticky top-0 z-20 flex w-full justify-center py-2 md:hidden">
+      <span className="h-[5px] w-9 rounded-full bg-dim/50" />
     </button>
   );
   const height = tall ? 'max-md:h-[72dvh]' : 'max-md:max-h-[45dvh]';
@@ -271,9 +279,9 @@ function Panels() {
       {Body && (
         <aside aria-label={VIEW_TITLES[view as keyof typeof VIEW_TITLES]} className={`${sheet} ${height} ${detail ? 'max-md:hidden' : ''} md:left-24 md:top-[72px] md:w-[360px]`}>
           {grip}
-          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <h1 className="text-base font-semibold">{VIEW_TITLES[view as keyof typeof VIEW_TITLES]}</h1>
-            <Button onClick={() => setView('map')} label="Close panel">✕</Button>
+          <div className="flex items-center justify-between px-4 pb-2 pt-1 md:pt-4">
+            <h1 className="text-[22px] font-bold tracking-tight">{VIEW_TITLES[view as keyof typeof VIEW_TITLES]}</h1>
+            <button type="button" onClick={() => setView('map')} aria-label="Close panel" title="Close panel" className="press grid size-8 place-items-center rounded-full bg-hover text-dim"><Icon d="m7 7 10 10M17 7 7 17" className="size-4" /></button>
           </div>
           <Body />
         </aside>

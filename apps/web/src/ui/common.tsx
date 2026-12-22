@@ -36,7 +36,7 @@ export function Button({ children, onClick, active, label, className = '', disab
   return (
     <button
       type={type} onClick={onClick} aria-pressed={active} aria-label={label} title={label} disabled={disabled}
-      className={`rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-40 ${active ? 'border-accent bg-accent/15 text-ink' : 'border-line text-ink hover:bg-hover'} ${className}`}
+      className={`press rounded-full border px-3.5 py-1.5 text-[13px] font-medium disabled:opacity-40 ${active ? 'border-accent bg-accent/20 text-ink' : 'border-transparent bg-hover text-ink hover:brightness-125'} ${className}`}
     >
       {children}
     </button>
@@ -46,7 +46,7 @@ export function Button({ children, onClick, active, label, className = '', disab
 export const Section = ({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) => (
   <section className="border-t border-line px-4 py-3 first:border-t-0">
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-dim">{title}</h3>
+      <h3 className="text-[13px] font-semibold text-dim">{title}</h3>
       {aside}
     </div>
     {children}

@@ -4,12 +4,12 @@ export interface Palette {
   bg: string; water: string; park: string; road: string; roadMajor: string; building: string; buildingTall: string; label: string; halo: string; stationFill: string; stationRing: string;
 }
 export const PALETTES: Record<'dark' | 'light', Palette> = {
-  dark: { bg: '#0b101b', water: '#06182c', park: '#0e2420', road: '#192132', roadMajor: '#27324a', building: '#222d44', buildingTall: '#4a5d86', label: '#e6ecf7', halo: '#0b0f17', stationFill: '#f4f7fc', stationRing: '#0b0f17' },
-  light: { bg: '#eef0f3', water: '#b9d8ee', park: '#d4e8cf', road: '#ffffff', roadMajor: '#f9f2dc', building: '#d9dce3', buildingTall: '#b9c1d3', label: '#1b2436', halo: '#ffffff', stationFill: '#ffffff', stationRing: '#111827' },
+  dark: { bg: '#15171c', water: '#0f2036', park: '#17271f', road: '#22262e', roadMajor: '#333945', building: '#262a33', buildingTall: '#565d6e', label: '#e9e9ee', halo: '#15171c', stationFill: '#ffffff', stationRing: '#15171c' },
+  light: { bg: '#f4f3ef', water: '#a9d3f5', park: '#cdeac2', road: '#ffffff', roadMajor: '#fbeeb5', building: '#e0ded8', buildingTall: '#c3c1bb', label: '#1c1c1e', halo: '#ffffff', stationFill: '#ffffff', stationRing: '#1c1c1e' },
 };
 
 /** No glyphs or sprite URL: MapLibre draws labels with local fonts, so nothing leaves this origin. */
-export const FONT = ['Arial'];
+export const FONT = ['system-ui'];
 
 export const baseStyle = (p: Palette): StyleSpecification => ({
   version: 8,
