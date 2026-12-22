@@ -8,7 +8,10 @@ services:
       - path: .env
         required: false
     environment:
+      # fixed inside the container; PORT in .env only changes the published host port
       HOST: 0.0.0.0
+      PORT: 8787
+      DATA_DIR: /app/data
     ports:
       # bound to localhost: put a TLS reverse proxy in front before exposing publicly
       - "127.0.0.1:${PORT:-8787}:8787"

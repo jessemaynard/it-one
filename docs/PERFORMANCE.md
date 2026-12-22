@@ -23,6 +23,9 @@ Stream load with 500 clients and memory under load: see QA_REPORT.md.
 | JavaScript, gzipped | 86 kB app chunk, 529 kB map chunk (loaded separately) |
 | Basemap archive | 26.7 MB, fetched by range as needed |
 
+Container on live data, shortly after start: 848 MB memory, 0.05% CPU when sampled; image build about
+4 minutes including the basemap.
+
 ## Not measured
 Frame rate (no GPU available, so the 60 FPS target is **unconfirmed**), real phones, and memory or
 database growth over days.

@@ -141,6 +141,7 @@ describe('http api', () => {
     expect((await get('/api/plan?from=101&to=bad'))[0]).toBe(400);
     for (const u of ['network', 'alerts', 'outages', 'overview', 'history', 'accuracy', 'health']) expect((await get(`/api/${u}`))[0]).toBe(200);
     expect((await get('/basemap/missing.pmtiles'))[0]).toBe(404);
+    expect((await get('/api/basemap'))[1]).toEqual({ tiles: false, rail: false });
     await app.close();
   });
 });

@@ -70,5 +70,7 @@ No numerical confidence score, speed, occupancy, vehicle number or car model is 
 - `npm audit` reports a denial-of-service advisory in `image-size`, pulled in by deck.gl's mesh layers
   through its glTF loaders. The app loads no external models or textures, so it is not reachable; the
   offered fix is a breaking downgrade. Re-check when deck.gl updates.
-- The Docker image has not been built end to end: base-image downloads failed in the build environment.
-  The same install, build, prune and start steps were run directly on a clean checkout and worked.
+- Docker: built and run with Compose, with and without the basemap, against the live feeds, and the browser
+  smoke test passed. The build environment could not pull the Dockerfile's `python:3.13-slim` and
+  `node:22-slim` base images (registry rate limit), so Microsoft's fuller Python 3.13 and Node 22 images stood
+  in, with host networking through a proxy. A package missing only from the slim images would not have shown.

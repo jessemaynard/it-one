@@ -2,14 +2,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+/** Relative directories are taken from the project root, whatever the working directory is. */
+export const resolveDir = (value: string | undefined, fallback: string) => path.resolve(ROOT, value || fallback);
 const env = process.env;
 const DEFAULT_MTA = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds';
 
 export const config = {
   port: Number(env.PORT ?? 8787),
   host: env.HOST ?? '127.0.0.1',
-  dataDir: env.DATA_DIR ?? path.join(ROOT, 'data'),
-  webDir: env.WEB_DIR ?? path.join(ROOT, 'apps/web/dist'),
+  dataDir: resolveDir(env.DATA_DIR, 'data'),
+  webDir: resolveDir(env.WEB_DIR, 'apps/web/dist'),
   mtaBaseUrl: (env.MTA_BASE_URL ?? DEFAULT_MTA).replace(/\/$/, ''),
   /** anything other than the official MTA endpoint is reported to clients as test data */
   source: (env.MTA_BASE_URL && env.MTA_BASE_URL.replace(/\/$/, '') !== DEFAULT_MTA ? 'test' : 'live') as 'live' | 'test',

@@ -17,6 +17,7 @@ Types: `packages/shared/src/contracts.ts`. Shared math: `geo.ts`, `motion.ts`. C
 | `GET /api/history?minutes=60` | `HistoryResponse` |
 | `GET /api/accuracy` | `AccuracyResponse` |
 | `GET /api/plan?from=&to=` | `PlanResponse` |
+| `GET /api/basemap` | `BasemapInfo` (which optional map files exist) |
 | `GET /basemap/*` | files from `data/basemap/` (range requests supported) |
 
 In production the server also serves `apps/web/dist` with SPA fallback to `index.html`.

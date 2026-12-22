@@ -185,6 +185,9 @@ export interface Overview {
   oldestFeedAgeSeconds: number | null;
 }
 
+/** GET /api/basemap : which optional map files the server has */
+export interface BasemapInfo { tiles: boolean; rail: boolean }
+
 /** GET /api/history?minutes=60 -> frames of recorded positions (never mixed into live) */
 export interface HistoryFrame { t: number; trains: { id: string; routeId: string; lon: number; lat: number; classification: PositionClass }[] }
 export interface HistoryResponse { frames: HistoryFrame[]; availableFrom: number | null; availableTo: number | null }

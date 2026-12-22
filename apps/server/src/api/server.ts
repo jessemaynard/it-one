@@ -61,7 +61,10 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
     for (const [res, gzip] of clients) send(res, gzip, text, zipped);
   };
 
+  const basemap = path.join(opts.dataDir, 'basemap');
   app.register(async (api) => {
+    // lets the client skip files that are not installed instead of requesting them and logging 404s
+    api.get('/basemap', () => ({ tiles: fs.existsSync(path.join(basemap, 'nyc.pmtiles')), rail: fs.existsSync(path.join(basemap, 'rail-structure.geojson')) }));
     api.get('/health', () => {
       const feeds = state().store.feedStatuses();
       return { ok: feeds.some((f) => f.kind === 'trips' && f.state === 'ok'), source: state().source, feeds };
@@ -113,7 +116,6 @@ export function createServer(state: () => AppState, opts: { dataDir: string; web
     api.addHook('preClose', async () => { clearInterval(beat); for (const res of clients.keys()) res.end(); });
   }, { prefix: '/api' });
 
-  const basemap = path.join(opts.dataDir, 'basemap');
   fs.mkdirSync(basemap, { recursive: true });
   app.register(fastifyStatic, {
     root: basemap, prefix: '/basemap/', decorateReply: false,

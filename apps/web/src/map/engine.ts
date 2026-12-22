@@ -2,7 +2,7 @@
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { LineLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
-import { type LngLat, type Network, type Station } from '@ntl/shared';
+import { type LngLat, type Network, type Station, type BasemapInfo } from '@ntl/shared';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -385,12 +385,19 @@ export function createEngine(container: HTMLElement) {
     selectStation(null);
   });
 
+  // null when the server cannot be asked (offline): the files may still be in the service worker cache
+  const installed: Promise<BasemapInfo | null> = fetch('/api/basemap')
+    .then((r) => (r.ok ? (r.json() as Promise<BasemapInfo>) : null))
+    .catch(() => null);
+
   async function addBasemap() {
     let available = false;
     try {
-      const r = await fetch('/basemap/nyc.pmtiles', { headers: { Range: 'bytes=0-6' } });
-      if (r.status === 206) available = (await r.text()) === 'PMTiles';
-      else await r.body?.cancel();
+      if ((await installed)?.tiles !== false) {
+        const r = await fetch('/basemap/nyc.pmtiles', { headers: { Range: 'bytes=0-6' } });
+        if (r.status === 206) available = (await r.text()) === 'PMTiles';
+        else await r.body?.cancel();
+      }
     } catch { /* absent */ }
     if (disposed) return;
     app.set({ basemap: available });
@@ -402,6 +409,7 @@ export function createEngine(container: HTMLElement) {
 
   async function addStructure() {
     try {
+      if ((await installed)?.rail === false) return;
       const r = await fetch('/basemap/rail-structure.geojson');
       if (!r.ok) return;
       const geo = await r.json();
