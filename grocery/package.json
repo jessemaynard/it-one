@@ -1,0 +1,31 @@
+{
+  "name": "canarsie-grocery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "registry": "tsx ingest/registry.ts",
+    "ingest": "tsx ingest/build.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "node e2e/smoke.cjs"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.0",
+    "typescript": "~5.9",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

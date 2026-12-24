@@ -1,0 +1,29 @@
+# Stoop Saver — grocery deals near Canarsie (ZIP 11236)
+
+A phone-first installable web app (PWA) for comparing supermarket deals. Separate from the transit app in this repository.
+
+> **Status, 2026-12-24:** the store list is real. **No circular is read automatically yet and no deals ship with the app.**
+> Deals appear when you type them in from a circular or import a CSV. See [docs/SOURCES.md](docs/SOURCES.md).
+
+## Run
+```bash
+cd grocery
+npm ci
+npm run build && npm run preview -- --host   # http://localhost:4173
+npm test
+npm run e2e      # needs the preview server running
+```
+`npm run registry` rebuilds the store list from data.ny.gov. `npm run ingest` publishes `data/manual/*.csv` and checks sources.
+
+## Put it on your phone
+Host the `dist/` folder on any HTTPS static host, open it in Chrome on Android and choose **Add to Home screen**.
+Nothing is deployed yet. Installing and location need HTTPS, so a plain `http://` address on your home network will show the app but not install it.
+
+## What it does
+Store map and list (1/3/5/10 miles) · deal explorer with filters · unit prices, BOGO, multi-buy, limits, coupons, memberships ·
+side-by-side comparison, price history and deal score · shopping list with one-store and multi-store plans ·
+household settings and plain-English preferences · your own photos/PDFs of circulars · light and dark.
+
+Personal settings, lists, entries and uploads stay in the browser.
+
+[Architecture](docs/ARCHITECTURE.md) · [Sources](docs/SOURCES.md) · [Roadmap and limitations](docs/ROADMAP.md) · [Test results](docs/TEST_RESULTS.md)

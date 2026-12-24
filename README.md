@@ -1,5 +1,7 @@
 # NYC Transit Live 3D
 
+> A separate grocery-deals app lives in [grocery/](grocery/README.md).
+
 A live 3D map of the New York City subway and Staten Island Railway built on public MTA data.
 Not affiliated with or endorsed by the MTA.
 

@@ -1,0 +1,4 @@
+!data/
+!public/data/
+dist/
+node_modules/
