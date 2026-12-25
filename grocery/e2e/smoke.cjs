@@ -26,7 +26,7 @@ const SHOTS = process.env.SHOTS;
   await shot('stores');
 
   const stores = await page.evaluate(() => fetch('./data/stores.json').then((r) => r.json()));
-  assert.equal(await page.getByTestId('store').count(), 11, 'only my stores by default');
+  assert.equal(await page.getByTestId('store').count(), 8, 'only my stores by default');
   // America's Food Basket and Key Food, both on the default list
   const [a, b] = ['756028', '619455'].map((id) => stores.stores.find((s) => s.id === id));
   const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(Date.now() + n * 864e5);

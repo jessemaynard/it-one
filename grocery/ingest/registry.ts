@@ -11,6 +11,8 @@ const CHAINS: [string, RegExp][] = [
   ['Aldi', /\bALDI\b/], ['Lidl', /\bLIDL\b/], ['Associated', /\bASSOCIATED\b/], ['Bravo', /\bBRAVO\b/], ['Food Universe', /FOOD UNIVERSE/],
   ['Costco', /\bCOSTCO\b/], ["Trader Joe's", /TRADER JOE/], ['Met Foods', /\bMET ?(FOOD|FRESH)/], ['Pioneer', /\bPIONEER\b/],
 ];
+// Licences the owner reports as out of date. 615555: Bravo, 7924 Flatlands Ave (the shop moved; C-Town is at 7812).
+const STALE = new Set(['615555']);
 const MEMBERSHIP = new Set(["BJ's", 'Costco']);
 const GROCER = /SUPERMARKET|SUPER MARKET|MARKET|FOOD|MEAT|FARM|FRESH|PRODUCE/;
 const NOT_GROCER = /PHARM|DRUG|CVS|RITE AID|WALGREEN|DOLLAR|99 ?C|DELI|DONUT|BEER|SMOKE|GAS|MOBIL|BP\b|SUNOCO|SHELL|CANDY|LIQUOR|WINE|BAKERY|PIZZA|PET\b|BEAUTY/;
@@ -45,7 +47,7 @@ for (const r of rows) {
   const upper = name.toUpperCase();
   const sqft = Number(r.square_footage) || 0;
   const [lon, lat] = r.georeference?.coordinates ?? [];
-  if (!lat || !String(r.estab_type).includes('A')) continue;
+  if (!lat || !String(r.estab_type).includes('A') || STALE.has(String(r.license_number))) continue;
   const chain = CHAINS.find(([, re]) => re.test(upper))?.[0] ?? null;
   const d = miles(CENTER, { lat, lon });
   if (d > 10) continue;

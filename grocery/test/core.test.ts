@@ -6,7 +6,7 @@ import { dealScore } from '../src/core/score';
 import { optimize } from '../src/core/optimize';
 import { nyToday, phase } from '../src/core/dates';
 import { parseCsv, CSV_HEADER } from '../src/core/csv';
-import { addStoreOnce } from '../src/ui/state';
+import { addStoreOnce, removeStoresOnce } from '../src/ui/state';
 import { suggest } from '../src/core/scan';
 import { parsePreferences } from '../src/core/preferences';
 import { observedCycles } from '../src/core/calendar';
@@ -140,5 +140,17 @@ describe('adding a new default store to a saved list', () => {
     m.set('household', JSON.stringify({ myStores: ['1'] }));
     addStoreOnce('2', storage);
     expect(JSON.parse(m.get('household')!).myStores).toEqual(['1']);
+  });
+});
+
+describe('removing stores from a saved list', () => {
+  it('removes them once and allows adding one back', () => {
+    const m = new Map([['household', JSON.stringify({ myStores: ['1', '2', '3'] })]]);
+    const storage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    removeStoresOnce(['2', '3'], storage);
+    expect(JSON.parse(m.get('household')!).myStores).toEqual(['1']);
+    m.set('household', JSON.stringify({ myStores: ['1', '2'] }));
+    removeStoresOnce(['2', '3'], storage);
+    expect(JSON.parse(m.get('household')!).myStores).toEqual(['1', '2']);
   });
 });

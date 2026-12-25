@@ -7,12 +7,9 @@ export const DEFAULT_MY_STORES = [
   '618601', // Ideal Food Basket, 1871 Rockaway Pkwy
   '619455', // Key Food, 2066 Rockaway Pkwy
   '770213', // Farm Meat Market, 8101 Flatlands Ave
-  '615555', // Bravo, 7924 Flatlands Ave
   '764653', // C-Town, 7812 Flatlands Ave
-  '614064', // Asmax Food, 7721 Flatlands Ave
   '756291', // Key Food, 1804 Ralph Ave
   '743448', // Food Way, 2149 Ralph Ave
-  '618268', // Key Food, 6620 Avenue U
   '619698', // BJ's, 8719 Avenue D (at Remsen Ave)
 ];
 
@@ -27,7 +24,22 @@ export function addStoreOnce(id: string, storage: Pick<Storage, 'getItem' | 'set
   }
   storage.setItem(flag, '1');
 }
-try { addStoreOnce('619698', localStorage); } catch { /* storage blocked */ }
+
+/** The reverse: drops stores the owner no longer wants from a saved list, once. */
+export function removeStoresOnce(ids: string[], storage: Pick<Storage, 'getItem' | 'setItem'>) {
+  const flag = `removed-stores-${ids.join('-')}`;
+  if (storage.getItem(flag)) return;
+  const saved = storage.getItem('household');
+  if (saved) {
+    const h = JSON.parse(saved) as Partial<Household>;
+    if (h.myStores) storage.setItem('household', JSON.stringify({ ...h, myStores: h.myStores.filter((x) => !ids.includes(x)) }));
+  }
+  storage.setItem(flag, '1');
+}
+try {
+  addStoreOnce('619698', localStorage);
+  removeStoresOnce(['615555', '614064', '618268'], localStorage);
+} catch { /* storage blocked */ }
 
 export const DEFAULT_HOUSEHOLD: Household = {
   size: 4, weeklyBudget: null, maxStops: 2, radiusMiles: 3, memberships: [], useCoupons: true,
