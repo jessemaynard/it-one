@@ -7,13 +7,15 @@ const SHOTS = process.env.SHOTS;
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const context = await browser.newContext({ ...devices['Pixel 7'], ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1' } } : {}) });
+  const context = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block',...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1' } } : {}) });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const tab = (n) => page.locator('nav button', { hasText: n }).click();
   const shot = async (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
 
+  // start from an empty feed so the checks do not depend on this week's ads
+  await page.route('**/data/offers.json', (r) => r.fulfill({ json: { offers: [] } }));
   await page.goto(URL_);
   await page.getByText('No current deals are loaded.').waitFor();
   await shot('home-empty');

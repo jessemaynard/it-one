@@ -31,6 +31,9 @@ jobs:
           cache: npm
           cache-dependency-path: grocery/package-lock.json
       - run: npm ci
+      # refresh the automatic store ads; a site being down keeps the last committed data
+      - run: npm run ingest
+        continue-on-error: true
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4

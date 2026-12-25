@@ -3,20 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "registry": "tsx ingest/registry.ts",
-    "ingest": "tsx ingest/build.ts",
+    "ingest": "NODE_USE_ENV_PROXY=1 tsx ingest/build.ts",
+    "ocr-assets": "node ingest/ocr-assets.mjs",
+    "predev": "npm run ocr-assets",
     "dev": "vite",
+    "prebuild": "npm run ocr-assets",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "node e2e/smoke.cjs"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "maplibre-gl": "^6.23.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

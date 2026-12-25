@@ -27,3 +27,24 @@ Flipp and Instacart-hosted flyers were not used.
 
 ## Manual route
 Open the official ad from a store's page, or photograph the paper circular, upload it there and type the deals. Or use `data/manual/` CSVs.
+
+## Automatic adapters (added 2026-12-25)
+
+| Store | Source | Checked |
+|---|---|---|
+| Ideal Food Basket, 1871 Rockaway Pkwy | circulars.appcard.com/ideal-food-basket | robots.txt allows; the retailer's terms require lawful use and have no scraping clause |
+| America's Food Basket, 1380 Rockaway Pkwy | circulars.appcard.com/americas-food-basket | same |
+
+The viewer links to no terms of its own. The adapter is `ingest/appcard.ts`. It reads each item's name, price and fine print; it does not verify them against the printed page.
+
+Your other stores, same date:
+
+| Store | Result |
+|---|---|
+| Key Food (3) | Terms forbid scraping and data extraction. Not read. |
+| Bravo, 7924 Flatlands | bravosupermarkets.com robots.txt disallows all automated access. |
+| C-Town, 7812 Flatlands | Store code U41-135. The ad is shown through Flipp, and C-Town's terms restrict copying. Not read automatically. |
+| Food Way, 2149 Ralph | PDF ad on its site; upload and scan it in the app. |
+| Farm Meat Market, Asmax | No website found. |
+
+Automatic data refreshes only when the Pages workflow runs (a push, or a manual re-run). GitHub runs scheduled workflows from the default branch only, and this app is not on it.

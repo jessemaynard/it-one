@@ -13,6 +13,7 @@ import { SOURCES } from '../core/sources';
 import { DEFAULT_HOUSEHOLD, uploads, useStored, type Upload } from './state';
 import { OfferCard, storeNames } from './OfferCard';
 import { AddDeal } from './AddDeal';
+import { Scanner, type Draft } from './Scanner';
 
 const MapView = lazy(() => import('./MapView'));
 const TABS = ['Home', 'Deals', 'Stores', 'List', 'You'] as const;
@@ -256,13 +257,14 @@ function StoreDetail({ store, offers, stores, today, card, addOffers, h, toggleM
 }) {
   const [files, setFiles] = useState<(Upload & { url: string })[]>([]);
   const [find, setFind] = useState('');
+  const [draft, setDraft] = useState<Draft>();
   const [msg, setMsg] = useState('');
   const load = () => uploads.all().then((all) => setFiles((old) => {
     old.forEach((f) => URL.revokeObjectURL(f.url));
     return all.filter((u) => u.storeId === store.id).map((u) => ({ ...u, url: URL.createObjectURL(u.blob) }));
   })).catch(() => setMsg('This browser cannot store files.'));
   useEffect(() => { load(); }, [store.id]);
-  const source = SOURCES.find((s) => s.chain === store.chain);
+  const source = SOURCES.find((s) => s.chain === (store.chain ?? store.name));
   const mineHere = offers.filter((o) => o.storeIds.includes(store.id) && (!find || matches(find, o)));
   return (
     <>
@@ -272,9 +274,9 @@ function StoreDetail({ store, offers, stores, today, card, addOffers, h, toggleM
       <button onClick={toggleMine}>{h.myStores.includes(store.id) ? 'Remove from my stores' : 'Add to my stores'}</button>
       <div className="row" style={{ marginTop: 8 }}>
         <a href={`https://www.openstreetmap.org/directions?route=%3B${store.lat}%2C${store.lon}`} target="_blank" rel="noreferrer">Directions</a>
-        {source?.url && <a href={source.url} target="_blank" rel="noreferrer">Official {store.chain} ads</a>}
+        {source?.url && <a href={source.url} target="_blank" rel="noreferrer">Official {source.chain} ads</a>}
       </div>
-      {source && !source.url && <p className="mute">No official circular address has been verified for {store.chain}.</p>}
+      {source && !source.url && <p className="mute">No official circular address has been verified for {source.chain}.</p>}
 
       <h2>Your copy of the circular</h2>
       <div className="viewer">
@@ -289,11 +291,12 @@ function StoreDetail({ store, offers, stores, today, card, addOffers, h, toggleM
         {files.map((f) => (
           <div key={f.id} className="card">
             {f.type.startsWith('image/') ? <img src={f.url} alt={`Circular page ${f.name}`} /> : <a href={f.url} target="_blank" rel="noreferrer">Open {f.name}</a>}
+            <Scanner file={f} onPick={(d) => setDraft((old) => ({ ...d, n: (old?.n ?? 0) + 1 }))} />
             <button onClick={() => uploads.remove(f.id).then(load)}>Remove</button>
           </div>
         ))}
       </div>
-      <AddDeal store={store} stores={stores} today={today} onAdd={addOffers} />
+      <AddDeal store={store} stores={stores} today={today} onAdd={addOffers} draft={draft} />
 
       <h2>Deals at this store</h2>
       <input placeholder="Search this store's ad" aria-label="Search this store's ad" value={find} onChange={(e) => setFind(e.target.value)} />

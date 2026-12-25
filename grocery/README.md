@@ -28,3 +28,8 @@ household settings and plain-English preferences · your own photos/PDFs of circ
 Personal settings, lists, entries and uploads stay in the browser.
 
 [Architecture](docs/ARCHITECTURE.md) · [Sources](docs/SOURCES.md) · [Roadmap and limitations](docs/ROADMAP.md) · [Test results](docs/TEST_RESULTS.md)
+
+## Circulars
+
+- **Automatic:** `npm run ingest` reads the weekly ads for Ideal Food Basket (1871 Rockaway Pkwy) and America's Food Basket (1380 Rockaway Pkwy). See `docs/SOURCES.md`.
+- **Your own PDFs and photos:** open a store, add the file, tap **Read text**, then tap a price or a line to fill the deal form. Files stay on the device. PDFs with their own text are read directly; photos and scanned pages use on-device character recognition, which often misses or misreads large stylised prices. Nothing is saved as a deal until you confirm it.

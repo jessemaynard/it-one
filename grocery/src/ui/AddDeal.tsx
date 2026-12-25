@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Draft } from './Scanner';
 import type { Offer, Store } from '../core/types';
 import { CSV_HEADER, parseCsv } from '../core/csv';
 import { addDays } from '../core/dates';
@@ -6,10 +7,18 @@ import { addDays } from '../core/dates';
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
 /** One deal typed from a circular. Goes through the same validation as CSV files. */
-export function AddDeal({ store, stores, today, onAdd }: { store: Store; stores: Store[]; today: string; onAdd: (o: Offer[]) => void }) {
+export function AddDeal({ store, stores, today, onAdd, draft }: { store: Store; stores: Store[]; today: string; onAdd: (o: Offer[]) => void; draft?: Draft }) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!draft || !form.current) return;
+    for (const k of ['title', 'price', 'qty', 'source'] as const) {
+      const el = form.current.elements.namedItem(k) as HTMLInputElement;
+      if (draft[k] !== undefined) el.value = String(draft[k]);
+    }
+  }, [draft]);
   const [msg, setMsg] = useState('');
   return (
-    <form className="card" onSubmit={(e) => {
+    <form className="card" ref={form} onSubmit={(e) => {
       e.preventDefault();
       const form = e.currentTarget;
       const f = new FormData(form);

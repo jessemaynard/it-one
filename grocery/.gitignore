@@ -2,3 +2,4 @@
 !public/data/
 dist/
 node_modules/
+public/ocr/

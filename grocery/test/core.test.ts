@@ -6,6 +6,7 @@ import { dealScore } from '../src/core/score';
 import { optimize } from '../src/core/optimize';
 import { nyToday, phase } from '../src/core/dates';
 import { parseCsv, CSV_HEADER } from '../src/core/csv';
+import { suggest } from '../src/core/scan';
 import { parsePreferences } from '../src/core/preferences';
 import { observedCycles } from '../src/core/calendar';
 import { DEFAULT_HOUSEHOLD, DEFAULT_MY_STORES } from '../src/ui/state';
@@ -117,5 +118,14 @@ describe('my stores', () => {
   it('every default store is still in the registry', () => {
     const ids = new Set(registry.stores.map((s) => s.id));
     expect(DEFAULT_MY_STORES.filter((id) => !ids.has(id))).toEqual([]);
+  });
+});
+
+describe('scan suggestions', () => {
+  it('offers only complete prices', () => {
+    const s = suggest(['Boneless Chicken  Breasts', '$ 1 99', '2/$5', 'Now $3.49 each', 'w®']);
+    expect(s.prices.map((p) => p.label)).toEqual(['2/$5', '$3.49']);
+    expect(s.phrases).toContain('Boneless Chicken Breasts');
+    expect(s.phrases).not.toContain('w');
   });
 });
