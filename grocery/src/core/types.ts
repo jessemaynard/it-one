@@ -64,6 +64,9 @@ export interface Household {
   avoid: string[];
   preferredBrands: string[];
   home: { lat: number; lon: number; label: string };
+  /** Store ids the household shops at; when `onlyMyStores`, nothing else is shown. */
+  myStores: string[];
+  onlyMyStores: boolean;
 }
 
 export interface ListItem { id: string; query: string; quantity: number; done?: boolean }

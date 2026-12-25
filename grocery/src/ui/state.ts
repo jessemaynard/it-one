@@ -1,9 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Household } from '../core/types';
 
+/** Stores inside the area this household outlined on the map. Editable in the app. */
+export const DEFAULT_MY_STORES = [
+  '756028', // America's Food Basket, 1380 Rockaway Pkwy
+  '618601', // Ideal Food Basket, 1871 Rockaway Pkwy
+  '619455', // Key Food, 2066 Rockaway Pkwy
+  '770213', // Farm Meat Market, 8101 Flatlands Ave
+  '615555', // Bravo, 7924 Flatlands Ave
+  '764653', // C-Town, 7812 Flatlands Ave
+  '614064', // Asmax Food, 7721 Flatlands Ave
+  '756291', // Key Food, 1804 Ralph Ave
+  '743448', // Food Way, 2149 Ralph Ave
+  '618268', // Key Food, 6620 Avenue U
+];
+
 export const DEFAULT_HOUSEHOLD: Household = {
   size: 4, weeklyBudget: null, maxStops: 2, radiusMiles: 3, memberships: [], useCoupons: true,
   costPerMile: 0.7, avoid: [], preferredBrands: [],
+  myStores: DEFAULT_MY_STORES, onlyMyStores: true,
   home: { lat: 40.6397, lon: -73.901, label: 'centre of ZIP 11236 (approximate)' },
 };
 

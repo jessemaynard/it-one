@@ -28,7 +28,9 @@ async function json<T>(path: string): Promise<T> {
 export function App() {
   const [data, setData] = useState<{ stores: Store[]; offers: Offer[]; sources: SourceStatus[]; storesAt: string } | null>(null);
   const [error, setError] = useState('');
-  const [h, setH] = useStored<Household>('household', DEFAULT_HOUSEHOLD);
+  const [saved, setH] = useStored<Household>('household', DEFAULT_HOUSEHOLD);
+  // settings saved by an earlier version lack the newer fields
+  const h = useMemo(() => ({ ...DEFAULT_HOUSEHOLD, ...saved }), [saved]);
   const [mine, setMine] = useStored<Offer[]>('my-offers', []);
   const [list, setList] = useStored<ListItem[]>('list', []);
   const [theme, setTheme] = useStored<'auto' | 'light' | 'dark'>('theme', 'auto');
@@ -48,8 +50,10 @@ export function App() {
 
   const offers = useMemo(() => [...(data?.offers ?? []), ...mine], [data, mine]);
   const byId = useMemo(() => new Map((data?.stores ?? []).map((s) => [s.id, s])), [data]);
-  const nearby = useMemo(() => (data?.stores ?? []).filter((s) => miles(h.home, s) <= h.radiusMiles)
-    .sort((a, b) => miles(h.home, a) - miles(h.home, b)), [data, h.home, h.radiusMiles]);
+  const nearby = useMemo(() => (data?.stores ?? []).filter((s) => (h.onlyMyStores ? h.myStores.includes(s.id) : miles(h.home, s) <= h.radiusMiles))
+    .sort((a, b) => miles(h.home, a) - miles(h.home, b)), [data, h]);
+  // a hand-picked list overrides the distance limit
+  const planning = h.onlyMyStores ? { ...h, radiusMiles: 10 as const } : h;
   const nearIds = useMemo(() => new Set(nearby.map((s) => s.id)), [nearby]);
   const scores = useMemo(() => new Map(offers.map((o) => [o.id, dealScore(o, offers, today)])), [offers, today]);
   const local = useMemo(() => offers.filter((o) => o.storeIds.some((s) => nearIds.has(s))), [offers, nearIds]);
@@ -62,7 +66,7 @@ export function App() {
   const card = (o: Offer) => <OfferCard key={o.id} o={o} stores={byId} today={today} score={phase(o, today) === 'current' ? scores.get(o.id) ?? null : null} onOpen={() => setSheet({ offer: o })} />;
   const addToList = (query: string) => setList((l) => l.some((i) => i.query === query) ? l : [...l, { id: crypto.randomUUID(), query, quantity: 1 }]);
   const addOffers = (o: Offer[]) => setMine((m) => [...m, ...o]);
-  const radius = (
+  const radius = h.onlyMyStores ? null : (
     <label className="f">Distance
       <select value={h.radiusMiles} onChange={(e) => setH({ ...h, radiusMiles: Number(e.target.value) as Household['radiusMiles'] })}>
         {[1, 3, 5, 10].map((n) => <option key={n} value={n}>{n} mi</option>)}
@@ -73,19 +77,23 @@ export function App() {
   return (
     <>
       <main>
-        {tab === 'Home' && <Home {...{ current, local, today, scores, card, list, h, nearby, withDeals, offers, stores: data.stores }} go={setTab} />}
+        {tab === 'Home' && <Home {...{ current, local, today, scores, card, list, nearby, withDeals, offers, stores: nearby }} h={planning} go={setTab} />}
         {tab === 'Deals' && <Deals {...{ local, today, scores, card, byId, h, radius }} />}
         {tab === 'Stores' && (
           <>
             <h1>Stores</h1>
-            <div className="row">{radius}<span className="mute grow">{nearby.length} stores from {h.home.label}. Amber pins have current deals.</span></div>
+            <div className="row" role="group" aria-label="Which stores">
+              <button className={h.onlyMyStores ? 'primary' : undefined} aria-pressed={h.onlyMyStores} onClick={() => setH({ ...h, onlyMyStores: true })}>My stores ({h.myStores.length})</button>
+              <button className={h.onlyMyStores ? undefined : 'primary'} aria-pressed={!h.onlyMyStores} onClick={() => setH({ ...h, onlyMyStores: false })}>All nearby</button>
+            </div>
+            <div className="row">{radius}<span className="mute grow">{nearby.length} stores{h.onlyMyStores ? ' on your list' : ` from ${h.home.label}`}. Amber pins have current deals.</span></div>
             <Suspense fallback={<p>Loading map…</p>}>
               <MapView stores={nearby} home={h.home} withDeals={withDeals} dark={theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)} onSelect={(storeId) => setSheet({ storeId })} />
             </Suspense>
-            <StoreList stores={nearby} home={h.home} current={current} list={list} h={h} today={today} open={(storeId) => setSheet({ storeId })} />
+            <StoreList stores={nearby} home={h.home} current={current} list={list} h={planning} today={today} open={(storeId) => setSheet({ storeId })} />
           </>
         )}
-        {tab === 'List' && <ShoppingList {...{ list, setList, offers, h, today, card }} stores={data.stores} />}
+        {tab === 'List' && <ShoppingList {...{ list, setList, offers, today, card }} h={planning} stores={nearby} />}
         {tab === 'You' && <You {...{ h, setH, theme, setTheme, mine, setMine, addOffers, today, addToList }} data={data} />}
       </main>
 
@@ -96,7 +104,8 @@ export function App() {
             {'offer' in sheet
               ? <OfferDetail o={sheet.offer} {...{ offers, byId, today, h, card }} score={scores.get(sheet.offer.id) ?? null}
                   addToList={addToList} remove={sheet.offer.id.startsWith('me-') ? () => { setMine((m) => m.filter((x) => x.id !== sheet.offer.id)); setSheet(null); } : undefined} />
-              : <StoreDetail store={byId.get(sheet.storeId)!} {...{ offers, today, card, addOffers, h }} stores={data.stores} />}
+              : <StoreDetail store={byId.get(sheet.storeId)!} {...{ offers, today, card, addOffers, h }} stores={data.stores}
+                  toggleMine={() => setH({ ...h, myStores: h.myStores.includes(sheet.storeId) ? h.myStores.filter((x) => x !== sheet.storeId) : [...h.myStores, sheet.storeId] })} />}
           </main>
         </div>
       )}
@@ -126,7 +135,7 @@ function Home({ current, local, today, scores, card, list, h, nearby, withDeals,
   return (
     <>
       <h1>Grocery deals near Canarsie</h1>
-      <div className="mute">{fmtDate(today)} · {nearby.length} stores within {h.radiusMiles} mi · {current.length} current deals at {withDeals.size} of them</div>
+      <div className="mute">{fmtDate(today)} · {h.onlyMyStores ? `${nearby.length} of your stores` : `${nearby.length} stores within ${h.radiusMiles} mi`} · {current.length} current deals at {withDeals.size} of them</div>
       {current.length === 0 && (
         <div className="card">
           <strong>No current deals are loaded.</strong>
@@ -242,8 +251,8 @@ function StoreList({ stores, home, current, list, h, today, open }: {
   );
 }
 
-function StoreDetail({ store, offers, stores, today, card, addOffers, h }: {
-  store: Store; offers: Offer[]; stores: Store[]; today: string; card: Card; addOffers: (o: Offer[]) => void; h: Household;
+function StoreDetail({ store, offers, stores, today, card, addOffers, h, toggleMine }: {
+  store: Store; offers: Offer[]; stores: Store[]; today: string; card: Card; addOffers: (o: Offer[]) => void; h: Household; toggleMine: () => void;
 }) {
   const [files, setFiles] = useState<(Upload & { url: string })[]>([]);
   const [find, setFind] = useState('');
@@ -260,6 +269,7 @@ function StoreDetail({ store, offers, stores, today, card, addOffers, h }: {
       <h1>{store.name}</h1>
       <div>{store.address} {store.zip} · {miles(h.home, store).toFixed(1)} mi</div>
       <div className="mute">Opening hours: not verified{store.sqft ? ` · about ${store.sqft.toLocaleString()} sq ft` : ''}</div>
+      <button onClick={toggleMine}>{h.myStores.includes(store.id) ? 'Remove from my stores' : 'Add to my stores'}</button>
       <div className="row" style={{ marginTop: 8 }}>
         <a href={`https://www.openstreetmap.org/directions?route=%3B${store.lat}%2C${store.lon}`} target="_blank" rel="noreferrer">Directions</a>
         {source?.url && <a href={source.url} target="_blank" rel="noreferrer">Official {store.chain} ads</a>}
@@ -393,7 +403,7 @@ function ShoppingList({ list, setList, offers, stores, h, today, card }: {
           </div>
         );
       })}
-      {list.length > 0 && !one && !best && <p className="mute">No current advertised price matches this list within {h.radiusMiles} mi.</p>}
+      {list.length > 0 && !one && !best && <p className="mute">No current advertised price matches this list at {h.onlyMyStores ? 'your stores' : `stores within ${h.radiusMiles} mi`}.</p>}
       {one && <PlanView title="Cheapest single store" plan={one} />}
       {best && best.stores.length > 1 && (
         <>

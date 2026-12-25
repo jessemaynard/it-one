@@ -21,7 +21,7 @@ Setup (done once): Pages source set to **GitHub Actions**, and this branch allow
 <https://jessemaynard.github.io/it-one/> in Chrome on Android and choose **Add to Home screen**.
 
 ## What it does
-Store map and list (1/3/5/10 miles) · deal explorer with filters · unit prices, BOGO, multi-buy, limits, coupons, memberships ·
+Store map and list (your own store list, or everything within 1/3/5/10 miles) · deal explorer with filters · unit prices, BOGO, multi-buy, limits, coupons, memberships ·
 side-by-side comparison, price history and deal score · shopping list with one-store and multi-store plans ·
 household settings and plain-English preferences · your own photos/PDFs of circulars · light and dark.
 

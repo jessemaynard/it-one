@@ -8,7 +8,8 @@ import { nyToday, phase } from '../src/core/dates';
 import { parseCsv, CSV_HEADER } from '../src/core/csv';
 import { parsePreferences } from '../src/core/preferences';
 import { observedCycles } from '../src/core/calendar';
-import { DEFAULT_HOUSEHOLD } from '../src/ui/state';
+import { DEFAULT_HOUSEHOLD, DEFAULT_MY_STORES } from '../src/ui/state';
+import registry from '../public/data/stores.json';
 
 // Test fixtures only: these stores and prices are made up and never shipped.
 const store = (id: string, lon = -73.901): Store => ({ id, name: id, chain: null, address: '1 Test St', zip: '11236', lat: 40.6397, lon, sqft: null });
@@ -109,5 +110,12 @@ describe('dates, csv, preferences, calendar', () => {
   });
   it('labels a single week as such', () => {
     expect(observedCycles([offer('1', 's1', 'x', { kind: 'each', price: 1 })], [store('s1')])[0]).toMatchObject({ startDay: 'Monday', endDay: 'Sunday', basis: 'single week' });
+  });
+});
+
+describe('my stores', () => {
+  it('every default store is still in the registry', () => {
+    const ids = new Set(registry.stores.map((s) => s.id));
+    expect(DEFAULT_MY_STORES.filter((id) => !ids.has(id))).toEqual([]);
   });
 });
