@@ -1,7 +1,7 @@
 import type { Offer, Store, Unit } from './types';
 import { stapleFor } from './match';
 
-export const CSV_HEADER = 'store_id,title,brand,size,unit,price,qty,must_buy_all,regular_price,coupon,membership,limit,valid_from,valid_to,source';
+export const CSV_HEADER = 'store_id,title,brand,size,unit,price,qty,must_buy_all,regular_price,coupon,membership,limit,valid_from,valid_to,source,min_spend';
 
 function split(line: string): string[] {
   const out: string[] = [];
@@ -50,6 +50,8 @@ export function parseCsv(text: string, stores: Store[], retrievedAt: string): { 
     const requires: Offer['requires'] = {};
     if (/^(y|yes|true|1)$/i.test(r.coupon)) requires.coupon = true;
     if (r.membership) requires.membership = r.membership;
+    if (perLb && qty > 1) requires.minQty = qty;
+    if (Number(r.min_spend) > 0) requires.minSpend = Number(r.min_spend);
     if (Number(r.limit) > 0) requires.limit = Number(r.limit);
     offers.push({
       id: `csv-${storeIds[0]}-${r.valid_from}-${n}-${r.title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -59,7 +61,7 @@ export function parseCsv(text: string, stores: Store[], retrievedAt: string): { 
       category: stapleFor(r.title)?.category ?? 'Other',
       size,
       price: perLb ? { kind: 'per_lb', price }
-        : qty > 1 ? { kind: 'multi', qty, total: price, mustBuyAll: /^(y|yes|true|1)$/i.test(r.must_buy_all) }
+        : qty > 1 ? { kind: 'multi', qty, total: price, mustBuyAll: r.must_buy_all ? /^(y|yes|true|1)$/i.test(r.must_buy_all) : undefined }
         : { kind: 'each', price },
       regularPrice: Number(r.regular_price) > 0 ? Number(r.regular_price) : undefined,
       requires: Object.keys(requires).length ? requires : undefined,

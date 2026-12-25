@@ -470,12 +470,19 @@ function You({ h, setH, theme, setTheme, mine, setMine, addOffers, today, data, 
       <p className="mute">Store list: NY State Retail Food Stores licences, retrieved {new Date(data.storesAt).toLocaleDateString('en-US')}. A licence does not prove a store is open today.</p>
 
       <h2>Your entered deals ({mine.length})</h2>
+      <label className="f">Open a CSV file
+        <input type="file" accept=".csv,text/csv,text/plain" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); e.target.value = ''; }} />
+      </label>
       <label className="f">Paste CSV<textarea value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={CSV_HEADER} /></label>
       <div className="row">
         <button onClick={() => {
           const r = parseCsv(csv, data.stores, new Date().toISOString());
-          addOffers(r.offers.map((o) => ({ ...o, id: `me-${crypto.randomUUID()}` })));
-          alert(`Imported ${r.offers.length}. ${r.errors.join('; ')}`);
+          // importing the same file again must not duplicate entries
+          const key = (o: Offer) => JSON.stringify([o.storeIds, o.title, o.brand, o.price, o.validFrom]);
+          const have = new Set(mine.map(key));
+          const fresh = r.offers.filter((o) => !have.has(key(o)));
+          addOffers(fresh.map((o) => ({ ...o, id: `me-${crypto.randomUUID()}` })));
+          alert(`Imported ${fresh.length} of ${r.offers.length} (duplicates skipped). ${r.errors.join('; ')}`);
         }}>Import</button>
         <button onClick={() => {
           const a = document.createElement('a');

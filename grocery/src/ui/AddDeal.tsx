@@ -15,7 +15,7 @@ export function AddDeal({ store, stores, today, onAdd }: { store: Store; stores:
       const f = new FormData(form);
       const v = (k: string) => String(f.get(k) ?? '').trim();
       const row = [store.id, q(v('title')), q(v('brand')), v('size'), v('unit'), v('price'), v('qty'), v('must') ? 'yes' : '',
-        v('regular'), v('coupon') ? 'yes' : '', q(v('membership')), v('limit'), v('from'), v('to'), q(v('source'))].join(',');
+        v('regular'), v('coupon') ? 'yes' : '', q(v('membership')), v('limit'), v('from'), v('to'), q(v('source')), v('minspend')].join(',');
       const r = parseCsv(`${CSV_HEADER}\n${row}`, stores, new Date().toISOString());
       if (r.errors.length) return setMsg(r.errors[0].replace(/^row 2: /, ''));
       onAdd(r.offers.map((o) => ({ ...o, id: `me-${crypto.randomUUID()}`, source: { ...o.source, kind: 'manual' as const } })));
@@ -37,6 +37,7 @@ export function AddDeal({ store, stores, today, onAdd }: { store: Store; stores:
         </label>
         <label className="f">Regular price (if printed)<input name="regular" inputMode="decimal" /></label>
         <label className="f">Limit<input name="limit" inputMode="numeric" /></label>
+        <label className="f">Only with minimum spend $<input name="minspend" inputMode="decimal" /></label>
         <label className="f">Starts<input name="from" type="date" required defaultValue={today} /></label>
         <label className="f">Ends<input name="to" type="date" required defaultValue={addDays(today, 6)} /></label>
         <label className="f">Membership needed<input name="membership" defaultValue={store.membershipRequired ? store.chain! : ''} /></label>

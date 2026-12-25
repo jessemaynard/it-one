@@ -34,6 +34,9 @@ describe('pricing', () => {
     expect(costFor(offer('a', 's', 'x', { kind: 'multi', qty: 3, total: 9, mustBuyAll: true }), 4)).toEqual({ cost: 18, qty: 6 });
     expect(costFor(offer('a', 's', 'x', { kind: 'multi', qty: 3, total: 9, mustBuyAll: false }), 4)).toEqual({ cost: 12, qty: 4 });
   });
+  it('a minimum weight is charged in full', () => {
+    expect(costFor(offer('a', 's', 'x', { kind: 'per_lb', price: 7 }, { requires: { minQty: 3 } }), 1)).toEqual({ cost: 21, qty: 3 });
+  });
   it('a limit is not silently exceeded', () => {
     expect(costFor(offer('a', 's', 'x', { kind: 'each', price: 1 }, { requires: { limit: 2 } }), 3)).toBeNull();
   });

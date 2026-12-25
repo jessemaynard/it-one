@@ -5,8 +5,8 @@
 | Store registry | done | discovery |
 | Source research | partial: unverified | API and source discovery |
 | Manual ingestion (form, CSV, uploads) | done | extraction |
-| Automated adapters | **not started**, needs network access and permitted sources | extraction |
-| PDF / image OCR | not started | extraction |
+| Automated adapters | **none**: no source found that both permits it and was reachable | extraction |
+| PDF / image OCR | not in the app; one circular transcribed by hand | extraction |
 | Calendar from observed ads | done; needs data over several weeks | calendar |
 | Matching, unit price, score, history, optimizer | done for typed data; matching is keyword-based | comparison, savings, optimization |
 | Unit tests and phone-size browser test | done | quality |

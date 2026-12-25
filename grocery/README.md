@@ -2,8 +2,8 @@
 
 A phone-first installable web app (PWA) for comparing supermarket deals. Separate from the transit app in this repository.
 
-> **Status, 2026-12-24:** the store list is real. **No circular is read automatically yet and no deals ship with the app.**
-> Deals appear when you type them in from a circular or import a CSV. See [docs/SOURCES.md](docs/SOURCES.md).
+> **Status, 2026-12-24:** the store list is real. **No circular is read automatically and no deals ship with the app.**
+> Deals appear when you type them in from a circular or import a CSV (**You → Open a CSV file**). See [docs/SOURCES.md](docs/SOURCES.md).
 
 ## Run
 ```bash

@@ -5,13 +5,20 @@ NY State Department of Agriculture and Markets, *Retail Food Stores*, dataset `9
 All named chains within 10 miles of 40.6397,-73.9010, plus independents of 5,000+ sq ft within 5 miles (selected by name keywords, so some will be missed or wrong).
 Not in the data: opening hours, websites, whether a store is open today.
 
-## Circulars (not working yet)
-The registry of addresses and reported cycles is `src/core/sources.ts`. It comes from web-search summaries on 2026-12-24.
-**No retailer page, robots.txt or terms page was read in full**: the build environment's network does not allow those hosts.
+## Circulars (no automatic adapter)
+Checked 2026-12-24. The address list is `src/core/sources.ts`.
 
-- Key Food and Foodtown: search summaries of their terms forbid scraping or robots. Treated as manual-entry only.
-- Food Bazaar: terms need a full read before any automation.
-- Flipp: not used; no permission or documented public API verified.
+| Chain | What was seen | Decision |
+|---|---|---|
+| Food Way Georgetowne | PDF linked from foodwayshop.com; robots.txt allows all, including AI input. Its footer links to Key Food's terms page, which returned 403 | Read once, by hand, for private use. Prices are not committed to this repository |
+| Key Food | Flyer dates and page images in the store page. Terms forbid robots, data mining and extraction tools | No extraction |
+| Food Bazaar | AppCard viewer with per-store ads; site terms forbid copying content without consent | No extraction |
+| Foodtown, ShopRite, BJ's | Automated requests refused (403 or bot challenge) | Not attempted further |
+| CTown | Terms allow personal, non-commercial use and forbid redistribution; `circular.` subdomain answered 406 | Local ad not reached |
+| America's Food Basket | Ad sits behind a JavaScript store locator | Local ad not reached |
+| Stop & Shop, Western Beef, Bravo, Fine Fare, Associated | Not checked | |
+
+Flipp and Instacart-hosted flyers were not used.
 
 ## Adding an adapter
 1. Read the site's robots.txt and terms. Stop if automation is not allowed.

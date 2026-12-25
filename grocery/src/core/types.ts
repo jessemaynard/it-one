@@ -18,7 +18,7 @@ export interface Store {
 export type PriceSpec =
   | { kind: 'each'; price: number }
   | { kind: 'per_lb'; price: number }
-  | { kind: 'multi'; qty: number; total: number; mustBuyAll: boolean }
+  | { kind: 'multi'; qty: number; total: number; mustBuyAll?: boolean /* undefined = the ad does not say */ }
   /** buy `buy`, get `get` at `percentOff` (100 = free); `price` is the single-item price */
   | { kind: 'bogo'; price: number; buy: number; get: number; percentOff: number };
 
@@ -32,7 +32,7 @@ export interface Offer {
   size?: { amount: number; unit: Unit };
   price: PriceSpec;
   regularPrice?: number;
-  requires?: { coupon?: boolean; membership?: string; minSpend?: number; limit?: number };
+  requires?: { coupon?: boolean; membership?: string; minSpend?: number; limit?: number; minQty?: number /* minimum pounds for per-lb deals */ };
   validFrom: string;        // YYYY-MM-DD, America/New_York, inclusive
   validTo: string;          // inclusive
   source: { kind: 'web' | 'api' | 'pdf' | 'image' | 'manual' | 'csv'; ref: string; retrievedAt: string; method: string };

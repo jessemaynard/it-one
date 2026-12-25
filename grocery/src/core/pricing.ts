@@ -18,7 +18,7 @@ export function baseSize(size: { amount: number; unit: Unit }) {
 
 /** Smallest number of items that unlocks the advertised price. */
 export function minQty(o: Offer): number {
-  if (o.price.kind === 'multi') return o.price.mustBuyAll ? o.price.qty : 1;
+  if (o.price.kind === 'multi') return o.price.mustBuyAll !== false ? o.price.qty : 1;
   if (o.price.kind === 'bogo') return o.price.buy + o.price.get;
   return 1;
 }
@@ -55,10 +55,11 @@ export function eligible(o: Offer, h: Pick<Household, 'memberships' | 'useCoupon
 export function costFor(o: Offer, want: number): { cost: number; qty: number } | null {
   const p = o.price;
   const limit = o.requires?.limit;
-  let qty = want;
+  let qty = Math.max(want, o.requires?.minQty ?? 0);
   let cost: number;
   if (p.kind === 'multi') {
-    if (p.mustBuyAll) qty = Math.ceil(want / p.qty) * p.qty;
+    // When the ad is silent about single items, assume the full quantity is needed.
+    if (p.mustBuyAll !== false) qty = Math.ceil(want / p.qty) * p.qty;
     cost = (qty * p.total) / p.qty;
   } else if (p.kind === 'bogo') {
     const group = p.buy + p.get;
@@ -73,7 +74,7 @@ export function costFor(o: Offer, want: number): { cost: number; qty: number } |
       if (whole <= cost + 1e-9) { cost = whole; qty = (full + 1) * group; }
     }
   } else {
-    cost = p.price * want;
+    cost = p.price * qty;
   }
   if (limit !== undefined && qty > limit) return null;
   return { cost: Math.round(cost * 100) / 100, qty };
@@ -96,7 +97,8 @@ export function priceLabel(o: Offer): string {
 export function requirementLabels(o: Offer): string[] {
   const out: string[] = [];
   const m = minQty(o);
-  if (m > 1) out.push(`Must buy ${m}`);
+  if (m > 1) out.push(o.price.kind === 'multi' && o.price.mustBuyAll === undefined ? `Priced as ${m} (single price not stated)` : `Must buy ${m}`);
+  if (o.requires?.minQty) out.push(`Minimum ${o.requires.minQty} lb`);
   if (o.requires?.limit) out.push(`Limit ${o.requires.limit}`);
   if (o.requires?.coupon) out.push('Digital coupon');
   if (o.requires?.membership) out.push(`${o.requires.membership} membership`);
