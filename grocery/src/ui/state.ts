@@ -13,7 +13,21 @@ export const DEFAULT_MY_STORES = [
   '756291', // Key Food, 1804 Ralph Ave
   '743448', // Food Way, 2149 Ralph Ave
   '618268', // Key Food, 6620 Avenue U
+  '619698', // BJ's, 8719 Avenue D (at Remsen Ave)
 ];
+
+/** Adds a store to a list already saved on this device, once, so removing it later sticks. */
+export function addStoreOnce(id: string, storage: Pick<Storage, 'getItem' | 'setItem'>) {
+  const flag = `added-store-${id}`;
+  if (storage.getItem(flag)) return;
+  const saved = storage.getItem('household');
+  if (saved) {
+    const h = JSON.parse(saved) as Partial<Household>;
+    if (h.myStores && !h.myStores.includes(id)) storage.setItem('household', JSON.stringify({ ...h, myStores: [...h.myStores, id] }));
+  }
+  storage.setItem(flag, '1');
+}
+try { addStoreOnce('619698', localStorage); } catch { /* storage blocked */ }
 
 export const DEFAULT_HOUSEHOLD: Household = {
   size: 4, weeklyBudget: null, maxStops: 2, radiusMiles: 3, memberships: [], useCoupons: true,

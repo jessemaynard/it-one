@@ -6,6 +6,7 @@ import { dealScore } from '../src/core/score';
 import { optimize } from '../src/core/optimize';
 import { nyToday, phase } from '../src/core/dates';
 import { parseCsv, CSV_HEADER } from '../src/core/csv';
+import { addStoreOnce } from '../src/ui/state';
 import { suggest } from '../src/core/scan';
 import { parsePreferences } from '../src/core/preferences';
 import { observedCycles } from '../src/core/calendar';
@@ -127,5 +128,17 @@ describe('scan suggestions', () => {
     expect(s.prices.map((p) => p.label)).toEqual(['2/$5', '$3.49']);
     expect(s.phrases).toContain('Boneless Chicken Breasts');
     expect(s.phrases).not.toContain('w');
+  });
+});
+
+describe('adding a new default store to a saved list', () => {
+  it('adds it once and respects a later removal', () => {
+    const m = new Map([['household', JSON.stringify({ myStores: ['1'] })]]);
+    const storage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    addStoreOnce('2', storage);
+    expect(JSON.parse(m.get('household')!).myStores).toEqual(['1', '2']);
+    m.set('household', JSON.stringify({ myStores: ['1'] }));
+    addStoreOnce('2', storage);
+    expect(JSON.parse(m.get('household')!).myStores).toEqual(['1']);
   });
 });

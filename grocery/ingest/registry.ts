@@ -22,7 +22,23 @@ const res = await fetch(url);
 if (!res.ok) throw new Error(`data.ny.gov ${res.status}`);
 const rows = (await res.json()) as Record<string, any>[];
 
-const title = (s: string) => s.toLowerCase().replace(/(^|[\s\-&/])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\bBj'S\b/, "BJ's").replace(/'S\b/g, "'s");
+// Some licences have no coordinates, which the radius query drops. Geocode Brooklyn chain stores among them.
+const missing = new URL(url.origin + url.pathname);
+missing.searchParams.set('$limit', '50000');
+missing.searchParams.set('$where', "georeference IS NULL AND upper(county)='KINGS'");
+const more = await fetch(missing);
+if (!more.ok) throw new Error(`data.ny.gov ${more.status}`);
+for (const r of (await more.json()) as Record<string, any>[]) {
+  const name = String(r.dba_name || r.entity_name || '').toUpperCase();
+  if (!CHAINS.some(([, re]) => re.test(name))) continue;
+  const street = `${r.street_number ?? ''} ${String(r.street_name ?? '').replace(/#+/g, '')}`.trim();
+  const found = await fetch(`https://geosearch.planninglabs.nyc/v2/search?size=1&text=${encodeURIComponent(`${street}, Brooklyn ${r.zip_code}`)}`);
+  const hit = found.ok ? (await found.json() as any).features?.[0] : null;
+  // accept only a match on the same house number
+  if (hit && hit.properties.housenumber === String(r.street_number)) rows.push({ ...r, georeference: hit.geometry });
+}
+
+const title = (s: string) => s.toLowerCase().replace(/(^|[\s\-&/])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\bBj'?s\b/i, "BJ's").replace(/'S\b/g, "'s");
 const stores: Store[] = [];
 for (const r of rows) {
   const name = String(r.dba_name || r.entity_name || '').trim();
@@ -32,6 +48,7 @@ for (const r of rows) {
   if (!lat || !String(r.estab_type).includes('A')) continue;
   const chain = CHAINS.find(([, re]) => re.test(upper))?.[0] ?? null;
   const d = miles(CENTER, { lat, lon });
+  if (d > 10) continue;
   if (chain ? sqft < 2500 && !MEMBERSHIP.has(chain) : !(d <= 5 && sqft >= 5000 && GROCER.test(upper) && !NOT_GROCER.test(upper))) continue;
   stores.push({
     id: String(r.license_number),
