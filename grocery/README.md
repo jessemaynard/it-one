@@ -16,8 +16,9 @@ npm run e2e      # needs the preview server running
 `npm run registry` rebuilds the store list from data.ny.gov. `npm run ingest` publishes `data/manual/*.csv` and checks sources.
 
 ## Put it on your phone
-Host the `dist/` folder on any HTTPS static host, open it in Chrome on Android and choose **Add to Home screen**.
-Nothing is deployed yet. Installing and location need HTTPS, so a plain `http://` address on your home network will show the app but not install it.
+`.github/workflows/grocery-pages.yml` publishes to GitHub Pages on each push that changes `grocery/`.
+One-time setup: **Settings → Pages → Source: GitHub Actions**. Then open
+<https://jessemaynard.github.io/it-one/> in Chrome on Android and choose **Add to Home screen**.
 
 ## What it does
 Store map and list (1/3/5/10 miles) · deal explorer with filters · unit prices, BOGO, multi-buy, limits, coupons, memberships ·
