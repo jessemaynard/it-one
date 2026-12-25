@@ -6,4 +6,5 @@
 - Map with live OpenFreeMap tiles: checked by screenshot.
 - `npm run registry` against live data.ny.gov: 356 stores.
 - One-off check with a private 160-row transcription of the Food Way Georgetowne 12/25–12/31 circular (not committed): all rows imported, re-import added none, the list plan priced 11 of 12 staples. Rows were read from page images by an AI and not independently checked.
+- Published site (emulated Pixel 7): loads, service worker active, map draws, CSV import works, no page errors or failed requests.
 - **Not tested:** any retailer integration (none exists), a physical Android phone, PWA installation, offline use.

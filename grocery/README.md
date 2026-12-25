@@ -17,7 +17,7 @@ npm run e2e      # needs the preview server running
 
 ## Put it on your phone
 `.github/workflows/grocery-pages.yml` publishes to GitHub Pages on each push that changes `grocery/`.
-One-time setup: **Settings → Pages → Source: GitHub Actions**. Then open
+Setup (done once): Pages source set to **GitHub Actions**, and this branch allowed in the `github-pages` environment. Open
 <https://jessemaynard.github.io/it-one/> in Chrome on Android and choose **Add to Home screen**.
 
 ## What it does

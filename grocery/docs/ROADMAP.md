@@ -11,7 +11,7 @@
 | Matching, unit price, score, history, optimizer | done for typed data; matching is keyword-based | comparison, savings, optimization |
 | Unit tests and phone-size browser test | done | quality |
 | Scheduled ingestion, retries, holiday frequency | not started | quality |
-| Hosting | not deployed | — |
+| Hosting | GitHub Pages, via `.github/workflows/grocery-pages.yml` | — |
 | Notifications, receipts, barcodes, pantry, meal plans | later | — |
 | APK | later | — |
 
