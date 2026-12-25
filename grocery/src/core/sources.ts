@@ -12,7 +12,7 @@ export const SOURCES: (Omit<SourceStatus, 'lastSuccess' | 'lastAttempt' | 'statu
   { chain: 'Foodtown', noAutomation: true, url: 'https://www.myfoodtown.com/', format: 'Web flyer', note: 'Refused automated requests.', cycle: { startDay: 'Friday', endDay: 'Thursday', basis: 'reported' } },
   { chain: 'ShopRite', noAutomation: true, url: 'https://www.shoprite.com/', format: 'Per-store web flyer', note: 'Refused automated requests (bot challenge).', cycle: { startDay: 'Sunday', endDay: 'Saturday', basis: 'reported' } },
   { chain: "BJ's", noAutomation: true, url: 'https://www.bjs.com/deals/', format: 'Web deals', note: 'Refused automated requests. Membership required.' },
-  { chain: 'CTown', url: 'https://www.ctownsupermarkets.com/Weekly-Ad', format: 'Per-store flyer', note: 'Ad is shown through Flipp; automated use not confirmed as permitted. View it and enter deals.' },
+  { chain: 'CTown', url: 'https://www.ctownsupermarkets.com/Weekly-Ad', format: 'Weekly-ad viewer (automatic)', note: '7812 Flatlands Ave is read automatically.' },
   { chain: "America's Food Basket", url: 'https://circulars.appcard.com/americas-food-basket', format: 'Weekly-ad viewer (automatic)', note: '1380 Rockaway Pkwy is read automatically.' },
   { chain: 'Ideal Food Basket', url: 'https://circulars.appcard.com/ideal-food-basket', format: 'Weekly-ad viewer (automatic)', note: '1871 Rockaway Pkwy is read automatically.' },
   { chain: 'Stop & Shop', url: 'https://circular.stopandshop.com/', format: 'Web flyer', note: 'Not checked.', cycle: { startDay: 'Friday', endDay: 'Thursday', basis: 'reported' } },

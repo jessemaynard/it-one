@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: grocery/package-lock.json
       - run: npm ci
       # refresh the automatic store ads; a site being down keeps the last committed data
+      - run: npx playwright install --with-deps chromium
+        continue-on-error: true
       - run: npm run ingest
         continue-on-error: true
       - run: npm test

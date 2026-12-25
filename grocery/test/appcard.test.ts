@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseItems } from '../ingest/flipp';
 import { parseFinePrint, parsePrice, parseSize, parseViewer } from '../ingest/appcard';
 
 // Invented markup in the viewer's shape; not a real advertisement.
@@ -26,5 +27,20 @@ describe('weekly-ad viewer adapter', () => {
     const r = parseViewer(`Weekly Ad 12/11/2026 - 12/25/2026 ${item('1', 'Acme Ricotta', 'Acme', '$4.99', '32 oz')}${item('2', 'Salmon Fillets', 'Fresh', '$9/lb')}${item('3', 'Thing', '', 'ask')}`, 's1', 'u', 'now');
     expect(r).toMatchObject({ validFrom: '2026-12-11', validTo: '2026-12-25', unread: 1 });
     expect(r.offers.map((o) => [o.brand, o.title])).toEqual([['Acme', 'Ricotta'], [undefined, 'Fresh Salmon Fillets']]);
+  });
+});
+
+describe('Flipp item reader', () => {
+  it('reads single, multi-buy and per-pound prices and skips unclear ones', () => {
+    const base = { valid_from: '2026-12-25', valid_to: '2026-12-31' };
+    const r = parseItems([
+      { ...base, id: 1, name: 'A', price_text: '0.79', post_price_text: 'LB.' },
+      { ...base, id: 2, name: 'B', price_text: '5.00', pre_price_text: '2 FOR', description: 'Limit 3 Offers' },
+      { ...base, id: 3, name: 'C', price_text: '1.69', sale_story: '50% OFF' },
+      { ...base, id: 4, name: 'D', price_text: '' },
+    ], 's', 'u', 'now');
+    expect(r.unread).toBe(2);
+    expect(r.offers.map((o) => o.price)).toEqual([{ kind: 'per_lb', price: 0.79 }, { kind: 'multi', qty: 2, total: 5 }]);
+    expect(r.offers[1].requires).toEqual({ limit: 6 });
   });
 });

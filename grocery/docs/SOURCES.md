@@ -48,3 +48,17 @@ Your other stores, same date:
 | Farm Meat Market, Asmax | No website found. |
 
 Automatic data refreshes only when the Pages workflow runs (a push, or a manual re-run). GitHub runs scheduled workflows from the default branch only, and this app is not on it.
+
+## Update, 2026-12-25: full automation
+
+The owner states they have the retailers' permission for automated collection and use in this app. That permission is their statement; no written copy is in this repository.
+
+| Store | How it is collected |
+|---|---|
+| C-Town, 7812 Flatlands | `ingest/flipp.ts` drives the ad viewer on ctownsupermarkets.com in a browser. |
+| Food Way, 2149 Ralph | Weekly PDF transcribed by an assistant into `data/manual/foodway-<start date>.csv`. Not checked by a person. |
+| Key Food | The site blocks automated requests (403). Not collected. |
+| BJ's | The site refuses automated requests (403). Not collected. |
+| Bravo, 7924 Flatlands | Not listed in Bravo's ad viewer. |
+
+This replaces the C-Town and Food Way rows in the tables above.

@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseCsv } from '../src/core/csv.ts';
 import { fetchBranch } from './appcard.ts';
+import { fetchFlippStore } from './flipp.ts';
 import { SOURCES } from '../src/core/sources.ts';
 import type { Offer, SourceStatus } from '../src/core/types.ts';
 
@@ -20,20 +21,23 @@ for (const file of readdirSync(new URL('data/manual/', root)).filter((f) => f.en
 }
 
 // Automatic adapters. A failure keeps the archived offers and is shown as the source's status.
+const CTOWN = 'https://www.ctownsupermarkets.com/weekly-circular?store_code=U41-135&store_zip=11236&store_state=NY';
 const ADAPTERS = [
-  { chain: "America's Food Basket", slug: 'americas-food-basket', street: '1380 Rockaway Parkway', storeId: '756028' },
-  { chain: 'Ideal Food Basket', slug: 'ideal-food-basket', street: '1871 Rockaway Pkwy', storeId: '618601' },
+  { chain: "America's Food Basket", storeId: '756028', fetch: () => fetchBranch('americas-food-basket', '1380 Rockaway Parkway', '756028') },
+  { chain: 'Ideal Food Basket', storeId: '618601', fetch: () => fetchBranch('ideal-food-basket', '1871 Rockaway Pkwy', '618601') },
+  { chain: 'CTown', storeId: '764653', fetch: () => fetchFlippStore(CTOWN, '11236', '7812 Flatlands', '764653') },
 ];
 const adapted = new Map<string, boolean>();
 for (const a of ADAPTERS) {
   try {
-    const r = await fetchBranch(a.slug, a.street, a.storeId);
+    const r = await a.fetch();
     if (!r.offers.length) throw new Error('page had no items');
+    const { validFrom, validTo } = r.offers[0];
     // replace this store's copy of the same ad period, so corrections do not pile up
-    for (const [id, o] of archive) if (o.storeIds[0] === a.storeId && o.validFrom === r.validFrom && o.source.kind === 'web') archive.delete(id);
+    for (const [id, o] of archive) if (o.storeIds[0] === a.storeId && o.validFrom === validFrom && o.source.kind === 'web') archive.delete(id);
     for (const o of r.offers) archive.set(o.id, o);
     adapted.set(a.chain, true);
-    console.log(`${a.chain}: ${r.offers.length} offers ${r.validFrom}..${r.validTo}, ${r.unread} unreadable`);
+    console.log(`${a.chain}: ${r.offers.length} offers ${validFrom}..${validTo}, ${r.unread} unreadable`);
   } catch (e) {
     adapted.set(a.chain, false);
     console.warn(`${a.chain}: ${(e as Error).message}`);
